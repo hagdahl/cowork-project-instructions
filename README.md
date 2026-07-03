@@ -24,7 +24,7 @@ PART A: human in the loop, secrets and personal data, Git and rollback, validati
 python tools/qa_static_checks.py
 ```
 
-Known state of v0.55: the script flags three stale internal references in the appendix (an older internal numbering: B19, B22, B30). They are substantively correct entries with a stale reference form, already staged for correction in the next minor version.
+Expected result on a released version: `ALL GREEN`. (v0.55 shipped with three stale internal references in the appendix, flagged by the script and fixed in v0.56.)
 
 `tools/check_reference_integrity.py` is the maintenance repo's file-reference checker; it expects the full maintenance tree and will not run against this repo's layout. It is included for transparency about how the standard is maintained.
 
