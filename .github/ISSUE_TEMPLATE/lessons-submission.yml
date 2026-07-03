@@ -1,0 +1,93 @@
+name: Lessons-learned submission
+description: Contribute an experience, observation or tightening proposal for the standard. Submissions are append-only — they are never deleted; processed entries are marked "processed in v0.NN".
+title: "[Lessons] "
+labels: ["lessons"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contributing. Before submitting, please pre-screen: check **open and closed issues** and the **change log** at the bottom of `cowork-project-instructions.md` — your observation may already be covered (that is still useful: file it as a validation signal below).
+
+        **Do NOT include personal data, organization names, project names, file paths or secrets.** Generalize your observation before submitting (the same de-identification discipline the standard's QA point 5 applies to itself).
+  - type: input
+    id: date
+    attributes:
+      label: Date
+      description: When the observation was made (YYYY-MM-DD)
+      placeholder: "2026-07-15"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Standard version read
+      description: The version marking at the top of the document you applied
+      placeholder: "0.55"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Observation
+      description: What happened, what the agent/human did, and why the current text was insufficient (or confirmed). Generalized — no identifying details.
+    validations:
+      required: true
+  - type: dropdown
+    id: principle
+    attributes:
+      label: Principle coupling
+      description: Which principle does the observation concern most directly?
+      options:
+        - "A1 Human in the loop"
+        - "A2 Secrets and sensitive data"
+        - "A3 Version control and rollback"
+        - "A4 Validation and self-verification"
+        - "A5 Definition of Done"
+        - "A6 Idempotency"
+        - "A7 Security in automation / least privilege"
+        - "B1 Architecture analysis"
+        - "B2 Changelog"
+        - "B3 Handover"
+        - "B4 Decision log"
+        - "B5 User guide"
+        - "B6 Environment and dependencies"
+        - "B7 Data quality and schema"
+        - "B8 Error handling and logging"
+        - "B9 Project structure and naming"
+        - "B10 Glossary"
+        - "B11 Compute choice and data minimization"
+        - "B12 Proportionate control"
+        - "B13 Centralized configuration"
+        - "B14 Execution vs target environment"
+        - "Meta (quality control / publication routine)"
+        - "Unsure"
+    validations:
+      required: true
+  - type: dropdown
+    id: classification
+    attributes:
+      label: Pre-classification (QA point 9)
+      description: "Rule gap = the standard lacks or needs a tightened rule. Interpretability gap = the rule exists but was followed to the letter while its intent was violated — remedied with examples, anti-patterns or definitions, not more rules."
+      options:
+        - "Interpretability gap"
+        - "Rule gap"
+        - "Validation signal (already covered — confirming the standard worked)"
+        - "Unsure"
+    validations:
+      required: true
+  - type: checkboxes
+    id: prescreen
+    attributes:
+      label: Pre-screening
+      options:
+        - label: I checked existing issues and the current version's change log for overlap
+          required: true
+        - label: The submission contains no personal data, organization/project names, paths or secrets
+          required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context (optional)
+      description: "Generalized environment class only — e.g. 'Python pipeline against SQLite on a cloud-synced volume'. No identifying details."
+    validations:
+      required: false

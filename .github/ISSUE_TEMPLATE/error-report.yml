@@ -1,0 +1,37 @@
+name: Error report
+description: Report a typo, broken cross-reference, numbering error or inconsistency in the published documents.
+title: "[Error] "
+labels: ["error-report"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version read
+      description: The version marking at the top of the affected document
+      placeholder: "0.55"
+    validations:
+      required: true
+  - type: dropdown
+    id: document
+    attributes:
+      label: Document
+      options:
+        - cowork-project-instructions.md
+        - cowork-implementation-appendix.md
+        - README / other repo file
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: Section heading or principle (e.g. "B7", "Quality control point 2")
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs actual
+      description: Quote the text as it stands and state what you believe it should say (or why it is inconsistent).
+    validations:
+      required: true
