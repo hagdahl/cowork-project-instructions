@@ -1,6 +1,6 @@
 # Cowork — Implementation Appendix (observed environment behaviors)
 
-> Version 0.56
+> Version 0.57
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -285,6 +285,8 @@ A revision that does not pass all points is not ready for publication.
 # Change log for this appendix
 
 In reverse chronological order.
+
+**v0.57** — Content unchanged. Version marking bumped to v0.57 per ADR-005 in connection with the main document's v0.57 (new agent pairing appendix per ADR-017; Quality control point 8 widened to cover all descriptive appendices). No new observed behaviors added, no existing entries changed.
 
 **v0.56** — Reference hygiene + three concretizations. (1) **Three stale internal references corrected** (found by the maintenance project's mechanical QA script on its first live run): the file-system-encoding, split-layout `__pycache__`, RPC-timeout and placeholder-copy entries referenced an obsolete internal numbering (B19/B22/B30) from before the v0.45 restructuring; they now reference the target entries by name. Quality control point 1 extended with the rule this codifies: entries reference each other by entry name, never numeric shorthand — numbers belong to the main document's principle namespace. (2) **New entry in Operational frictions:** *Agent tool-permission configurations implement least privilege only if the allow list enumerates just what the task needs* (A7/A1/A2) — wildcard allows with cosmetic denies, blanket staging in automated workflows, and auto-approval on external effects, generalized from an external public tooling repo reviewed 2026-07-03. (3) **The PowerShell traps entry extended from five to six:** .NET static file APIs resolve relative paths against the process CWD, not the `Set-Location` location (B8/B14) — from a consuming session's field observation. (4) **The External references list** gains the standard's own publication surface (the public GitHub repo, per ADR-013/016 in the maintenance project's decision log). Version marking follows the main document (both v0.56 per ADR-005).
 

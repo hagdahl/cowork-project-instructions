@@ -9,7 +9,7 @@ Automates the mechanically checkable parts of the QA checklist
                                     once each, in order, in the main document.
   Point 2 (cross-reference validity): every inline principle reference
                                     (A<n>, B<n>, B12.1, B12.2) in the normative
-                                    text of both documents resolves to an
+                                    text of all three documents resolves to an
                                     existing principle. The change-log sections
                                     are exempt: historical entries may quote
                                     numbering from external proposal documents
@@ -17,8 +17,9 @@ Automates the mechanically checkable parts of the QA checklist
   Point 6 (partial, version consistency): the header version marking matches
                                     the newest change-log entry in the main
                                     document.
-  Point 8 (partial, version sync) : the appendix's minor version equals the
-                                    main document's minor (ADR-005).
+  Point 8 (partial, version sync) : each descriptive appendix's minor version
+                                    equals the main document's minor (ADR-005;
+                                    extended to the pairing appendix by ADR-017).
 
 Design constraints (per the standard itself):
   - Python 3 standard library only (appendix: critical scripts are stdlib-only).
@@ -47,6 +48,7 @@ from pathlib import Path
 
 MAIN_DOC = "cowork-project-instructions.md"
 APPENDIX_DOC = "cowork-implementation-appendix.md"
+PAIRING_DOC = "agent-pairing-appendix.md"
 
 EXPECTED_A = [f"A{i}" for i in range(1, 8)]      # A1-A7
 EXPECTED_B = [f"B{i}" for i in range(1, 15)]     # B1-B14
@@ -127,14 +129,15 @@ def check_point6_version_consistency(main_text: str, header_version: str) -> dic
             "errors": errors}
 
 
-def check_point8_version_sync(main_version: str, appendix_version: str) -> dict:
+def check_point8_version_sync(main_version: str, appendix_version: str,
+                              label: str = "appendix", suffix: str = "") -> dict:
     errors = []
     if main_version and appendix_version:
         main_minor = ".".join(main_version.split(".")[:2])
         if appendix_version != main_minor:
-            errors.append(f"appendix version {appendix_version} != main document "
+            errors.append(f"{label} version {appendix_version} != main document "
                           f"minor {main_minor} (ADR-005)")
-    return {"check": "point8_version_sync", "ok": not errors,
+    return {"check": "point8_version_sync" + suffix, "ok": not errors,
             "main_version": main_version, "appendix_version": appendix_version,
             "errors": errors}
 
@@ -158,31 +161,38 @@ def main(argv=None) -> int:
 
     main_path = args.root / MAIN_DOC
     appendix_path = args.root / APPENDIX_DOC
-    for p in (main_path, appendix_path):
+    pairing_path = args.root / PAIRING_DOC
+    for p in (main_path, appendix_path, pairing_path):
         if not p.is_file():
             print(f"ERROR: document not found: {p}", file=sys.stderr)
             return 2
 
     main_text = read_doc(main_path)
     appendix_text = read_doc(appendix_path)
+    pairing_text = read_doc(pairing_path)
 
     main_version, main_hdr_errors = extract_header_version("main", main_text)
     appendix_version, app_hdr_errors = extract_header_version("appendix", appendix_text)
+    pairing_version, pair_hdr_errors = extract_header_version("pairing", pairing_text)
 
     results = [
         check_point1_numbering(main_text),
         check_point2_crossrefs("main", main_text),
         check_point2_crossrefs("appendix", appendix_text),
+        check_point2_crossrefs("pairing", pairing_text),
         check_point6_version_consistency(main_text, main_version),
         check_point8_version_sync(main_version, appendix_version),
+        check_point8_version_sync(main_version, pairing_version,
+                                  label="pairing appendix", suffix="_pairing"),
     ]
-    if main_hdr_errors or app_hdr_errors:
+    if main_hdr_errors or app_hdr_errors or pair_hdr_errors:
         results.append({"check": "header_version_markings", "ok": False,
-                        "errors": main_hdr_errors + app_hdr_errors})
+                        "errors": main_hdr_errors + app_hdr_errors + pair_hdr_errors})
 
     all_ok = all(r["ok"] for r in results)
     report = {"root": str(args.root), "main_version": main_version,
               "appendix_version": appendix_version,
+              "pairing_version": pairing_version,
               "all_ok": all_ok, "results": results}
 
     if args.as_json:
@@ -194,7 +204,8 @@ def main(argv=None) -> int:
             for e in r.get("errors", []):
                 print(f"       - {e}")
         print(f"\nResult: {'ALL GREEN' if all_ok else 'FAILURES FOUND'} "
-              f"(main v{main_version}, appendix v{appendix_version})")
+              f"(main v{main_version}, appendix v{appendix_version}, "
+              f"pairing v{pairing_version})")
     return 0 if all_ok else 1
 
 

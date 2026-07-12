@@ -1,0 +1,512 @@
+# Cowork — Agent pairing appendix (role-based multi-agent collaboration)
+
+> Version 0.57
+> Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
+
+---
+
+## What this appendix is
+
+This appendix describes a vendor-neutral operating pattern for technical collaboration between two or more AI agents and humans in one Git repository.
+
+It is independent of:
+
+* AI vendor, model or product;
+* operating system;
+* IDE or absence of an IDE;
+* local, remote, containerized or sandboxed execution;
+* whether a role is filled by an AI agent or a human.
+
+The repository structure names **roles and tasks**, never products or individual participants. The Human Owner assigns available participants to roles for each task.
+
+Like the implementation appendix, this appendix is **descriptive, not normative**. It grants no authority beyond the main standard; A1–A7 and the relevant PART B principles remain controlling. Where wording below reads as mandatory ("must", "never"), it restates a rule that already exists in the main standard — most often A1 or A2 — and cites it; everything else is recommended practice that a project may adapt with documented reasons (B4).
+
+*Concretization of: A1, A3, A7, B9, B14.*
+
+## What this appendix is not
+
+* Not a requirement to use more than one agent.
+* Not permission for agents to merge, publish, deploy or change production.
+* Not a replacement for the project's task, handover, decision and changelog records.
+* Not a product-specific configuration guide.
+* Not a guarantee of independent review merely because two product names appear in a workflow.
+
+*Concretization of: A1, A4, A5, B3.*
+
+## Core principle
+
+**Share history and task contracts; isolate mutable work; integrate only through reviewed Git changes.**
+
+Participants may share the same repository history, task contract and evidence. Participants that write files should use isolated mutable workspaces. Integration should occur only after the required review, validation and human approvals.
+
+Two independent writers should not modify the same working tree concurrently. This avoids overwritten changes, ambiguous attribution, invalid test states and accidental reintroduction of sensitive data. The implementation appendix's entries on *parallel agent sessions against the same Git repo* and on *a concurrent human user editing shared state* describe the observed failure class this principle prevents; this appendix describes the operating pattern that avoids it by construction.
+
+*Concretization of: A2, A3, A4, B14.*
+
+## Minimal role model
+
+The minimum useful model contains three responsibilities. Additional roles are optional.
+
+### Human Owner
+
+The Human Owner:
+
+* approves scope and material acceptance criteria;
+* assigns participants to roles;
+* decides matters covered by A1;
+* resolves material disagreements and residual-risk decisions;
+* controls merge, release and public publication unless explicitly delegated within the standard.
+
+The Human Owner cannot be replaced by role reassignment between agents (this restates A1).
+
+### Implementer
+
+The Implementer owns the implementation workspace for the active task and:
+
+* works within the approved task contract;
+* makes attributable changes in logical groups;
+* records decisions and assumptions;
+* updates tests, documentation and CHANGELOG as required;
+* performs self-verification;
+* produces a durable handover with evidence.
+
+Only one active participant should write to a given implementation workspace at a time.
+
+### Reviewer
+
+The Reviewer independently examines:
+
+* the task contract;
+* the actual diff rather than only the Implementer's summary;
+* tests and validation evidence;
+* privacy, secrets and environment-specific information;
+* scope, rollback and documentation consistency.
+
+The Reviewer classifies findings as blocking, advisory or accepted. Review independence depends on separate evidence examination, not on product identity.
+
+### Optional roles
+
+Projects may add roles when proportionate:
+
+* **Coordinator** — frames and sequences tasks;
+* **Specialist** — provides security, privacy, legal, accessibility, database or deployment expertise;
+* **Integrator** — verifies that required approvals and checks exist before integration.
+
+One participant may hold several compatible roles. For higher-risk work, implementation and final review should remain separated.
+
+*Concretization of: A1, A4, A5, A7, B3, B4.*
+
+## Role assignment
+
+Roles are assigned at runtime rather than encoded permanently in repository paths.
+
+A local role-assignment file may be used:
+
+```yaml
+# .local/role-assignment.yaml — not version-controlled
+schema_version: 1
+task_id: TASK-014
+assignments:
+  implementer: <runtime participant>
+  reviewer: <runtime participant>
+  specialist: null
+  integrator: human-owner
+```
+
+Product names, account names and runtime identifiers may be environment-specific and should remain local. Understanding the repository history should never require them.
+
+Committed records use role names and non-identifying task identifiers:
+
+```yaml
+implementer_role: implementer
+reviewer_role: reviewer
+integration_authority: human-owner
+```
+
+Git authorship may provide technical attribution where suitable, but public project records should not add personal names, account identifiers, workstation names or private service details merely to describe agent allocation (A2 — indirect identifiers count as personal data).
+
+*Concretization of: A2, A3, B3, B9.*
+
+## Collaboration modes
+
+Pairing is broader than a single workflow. The task contract should state which mode is used.
+
+### Mode 1 — Interactive pairing
+
+The Implementer makes one bounded change while the Reviewer examines the plan, diff or test result before the next change. Only the Implementer writes to the implementation workspace.
+
+Suitable for: complex logic; unfamiliar code; security-sensitive design; situations where rapid challenge is valuable.
+
+### Mode 2 — Asynchronous implementation and review
+
+The Implementer completes a logical change and handover. The Reviewer then examines the committed diff in a separate workspace and returns findings.
+
+Suitable for: most normal-risk repository work; agents that cannot share an interactive session; work performed at different times.
+
+### Mode 3 — Parallel bounded work
+
+Several Implementers work on explicitly non-overlapping scopes in separate branches or worktrees. A Reviewer or Integrator checks the combined result after each contribution has been reviewed independently.
+
+Parallel work should have:
+
+* explicit file or module ownership;
+* identified integration points;
+* no shared uncommitted workspace;
+* an integration order;
+* combined validation after merge or rebase.
+
+### Mode 4 — Specialist consultation
+
+A Specialist analyzes a bounded question and returns advice or review evidence without becoming the Implementer. The primary role remains responsible for applying and validating the result. When the Specialist is a sub-agent with read access to material that may contain personal data, A1's sub-agent delegation discipline applies in full (explicit personal-data brief, output review, aggregate caution).
+
+*Concretization of: A1, A3, A4, A7, B3, B14.*
+
+## Environment-neutral workspace model
+
+Each active writing responsibility should have an isolated mutable workspace.
+
+Acceptable mechanisms, in typical order of preference:
+
+1. Git worktree per active implementation branch;
+2. separate clone per writing role;
+3. ephemeral container or sandbox per writing role;
+4. serialized access to one working tree with an explicit handover and no concurrent writers.
+
+Conceptual layout:
+
+```text
+<workspace-root>/
+├── integration/               # clean default-branch workspace
+├── workspaces/
+│   ├── task-014-implementation/
+│   ├── task-014-review/
+│   └── task-014-specialist/
+└── private-data/              # outside every repository worktree
+```
+
+Names identify the task or responsibility, not the product filling it.
+
+Git worktrees are often efficient because they share object storage while keeping checked-out files and indexes separate. Separate clones or isolated environments remain valid where worktrees are unavailable. Note the main standard's A3 guidance for synced storage: on a cloud-synced surface, worktree and git-dir placement follow the separate-git-dir pattern, and a synchronized folder is not a substitute for Git rollback or workspace isolation.
+
+*Concretization of: A2, A3, B9, B14.*
+
+## Branch convention
+
+Branches should identify task and responsibility rather than vendor:
+
+```text
+work/<task-id>-<short-description>
+review/<task-id>-<short-description>
+specialist/<task-id>-<short-description>
+```
+
+Examples:
+
+```text
+work/TASK-014-add-export
+review/TASK-014-security-review
+```
+
+A project may choose another documented convention. Permanent branches named after AI products or models reduce portability and should be avoided.
+
+Task branches should be short-lived and start from an updated protected default branch. Branch creation remains subject to the main standard's human-in-the-loop boundaries for Git operations (A1).
+
+*Concretization of: A3, B9.*
+
+## Repository structure
+
+The baseline is B9's standard project structure; collaboration adds durable records for tasks, handovers and reviews. One possible layout:
+
+```text
+00_admin/
+├── TASKS/
+├── HANDOVERS/
+├── REVIEWS/
+├── DECISIONS/
+└── TEMPLATES/
+```
+
+All names above are examples — equivalent names are acceptable, and B9 permits documented project-specific adaptations. Hosting-service-specific directories (such as a `.github/` directory with pull-request templates and workflow definitions) and ecosystem conventions (such as a top-level agent-instructions file) are examples of what a project *may* add for its chosen platform, not part of the pattern; the pattern itself is platform-independent (this follows the main standard's principle-first, example-after discipline).
+
+The important properties are:
+
+* one authoritative task contract;
+* durable handover and decision records;
+* attributable implementation;
+* review evidence proportionate to risk;
+* no runtime identity mapping or private data in the public repository.
+
+*Concretization of: A2, A3, B2, B3, B4, B9.*
+
+## Task contract
+
+Before implementation, create or approve a task contract such as:
+
+```markdown
+---
+task_id: TASK-014
+status: approved-for-work
+collaboration_mode: asynchronous-review
+risk_level: normal
+implementation_role: implementer
+review_role: reviewer
+integration_authority: human-owner
+---
+
+# Outcome
+
+Describe the observable result.
+
+# In scope
+
+- Explicit files, modules or behaviors.
+
+# Out of scope
+
+- Explicit exclusions.
+
+# Acceptance criteria
+
+- [ ] Criterion one
+- [ ] Criterion two
+
+# Data and security constraints
+
+- No personal data in repository content, fixtures, logs or examples (A2).
+- No secrets or environment-specific identifiers (A2).
+- External effects require the controls in A1.
+
+# Required validation
+
+- Test command or method
+- Static checks
+- Privacy and secret review
+- Documentation/diff consistency review
+```
+
+The task contract is the durable source of truth. Chat transcripts may provide context but should not be the only statement of scope or acceptance (B3 — chat history is not a handover mechanism).
+
+*Concretization of: A1, A2, A4, A5, B3, B4.*
+
+## Standard work cycle
+
+### 1. Frame
+
+1. Draft the task contract.
+2. Review ambiguity, testability, data exposure, external effects and rollback.
+3. Obtain Human Owner approval for material scope and all A1 decisions.
+
+### 2. Implement
+
+1. Create an isolated task branch and workspace.
+2. Confirm a restorable baseline.
+3. Implement in logical groups.
+4. Update tests, documentation, decision records and CHANGELOG as applicable.
+5. Run required self-verification.
+
+### 3. Handover
+
+The Implementer records: task and branch/commit reference; files changed; decisions and assumptions; commands or methods used for validation; privacy and security assessment; known limitations; requested review focus.
+
+### 4. Review
+
+The Reviewer:
+
+1. reads the task contract;
+2. examines the actual diff;
+3. reproduces proportionate tests where access permits;
+4. checks acceptance criteria, rollback, data exposure and documentation consistency;
+5. records findings and residual risk.
+
+### 5. Correct
+
+Blocking findings return to the Implementer. Changed areas are revalidated and re-reviewed. The loop ends when findings are resolved or validly escalated.
+
+### 6. Integrate
+
+The authorized Integrator confirms that required evidence and approvals exist. Merge, publication and deployment remain separate controlled actions (A1).
+
+*Concretization of: A1, A3, A4, A5, B2, B3, B4.*
+
+## Handover template
+
+```markdown
+---
+schema_version: 1
+task_id: TASK-014
+from_role: implementer
+to_role: reviewer
+status: ready-for-review
+branch: work/TASK-014-add-export
+commit: <commit-id>
+---
+
+# Result
+
+## Changed
+
+- `path/to/file`
+
+## Decisions and assumptions
+
+- Decision reference or cautious assumption.
+
+## Validation evidence
+
+| Check | Command or method | Result |
+|---|---|---|
+| Tests | `<command>` | pass/fail/not-run |
+| Static checks | `<command>` | pass/fail/not-run |
+| Secret scan | `<command or method>` | pass/fail/not-run |
+| Personal-data review | `<method>` | pass/fail/not-run |
+
+## Rollback
+
+Describe the commit, revert or restore procedure.
+
+## Known limitations
+
+- Limitation or `None known`.
+
+## Requested review focus
+
+- Specific files, risks or design questions.
+```
+
+A handover communicates evidence. It does not make unexecuted checks pass and does not transfer responsibility for unsupported claims (A4 — `not-run` is a valid and honest validation state; claiming an unexecuted check passed is not).
+
+*Concretization of: A3, A4, B2, B3.*
+
+## Review template
+
+```markdown
+---
+schema_version: 1
+task_id: TASK-014
+reviewer_role: reviewer
+reviewed_commit: <commit-id>
+verdict: changes-requested
+---
+
+# Review
+
+## Blocking findings
+
+1. Finding, evidence and required outcome.
+
+## Advisory findings
+
+1. Improvement that does not block acceptance.
+
+## Validation reproduced
+
+| Check | Result | Evidence |
+|---|---|---|
+| Acceptance criteria | pass/fail | reference |
+| Tests | pass/fail/not-run | command or limitation |
+| Privacy/security | pass/fail | method |
+| Documentation consistency | pass/fail | files checked |
+
+## Residual risk
+
+Describe remaining risk and who is authorized to accept it.
+```
+
+*Concretization of: A1, A4, A5, B3, B4.*
+
+## Public-repository boundary and safety gates
+
+Multi-agent collaboration does not reduce A2's requirements — every participant assesses content before it enters version control, and the main standard's rules own this area in full: A2 (secrets and personal data, indirect identifiers, staging discipline — named files or patch mode, never blanket staging where personal-data risk exists) and *Publication from a clean snapshot* under Mandatory project artifacts (a clean current tree does not prove a clean history; public artifacts are built from a fresh snapshot).
+
+What collaboration adds on top of those rules:
+
+* **Role records are the only collaboration metadata that goes public.** Committed and published records use role names and non-identifying task identifiers. Runtime identity mappings (which product or account filled which role), private paths and service details stay in local, non-version-controlled files; pseudonym-to-identity mappings stay outside every repository worktree. `.gitignore` is defense in depth, not permission to store private data inside the project root (this restates A2).
+* **Per-handover gates.** Before handover or review: inspect the complete staged diff; run the task contract's required tests and checks; review generated and intermediate output directories; scan proportionately for secrets, personal data and environment-specific content; update CHANGELOG and rollback instructions where required.
+* **Pre-publication gates are unchanged** — the main standard's clean-snapshot rule and history inspection apply regardless of how many participants produced the content, with the review and Human Owner approval defined by the task's risk level (A1).
+
+*Concretization of: A1, A2, A3, A4, A5, A7, B14.*
+
+## Conflict and disagreement protocol
+
+A material disagreement should not be resolved by silently changing scope or weakening a control.
+
+Recommended sequence:
+
+1. record the disputed point and evidence;
+2. distinguish factual, design, risk-acceptance and preference disagreements;
+3. test factual claims where possible;
+4. escalate unresolved security, scope, production, cost, personal-data or irreversible-action questions to the Human Owner (this restates the main standard's uncertainty rule and A1);
+5. record the resulting decision (B4).
+
+Integration should not proceed while a blocking finding remains unresolved unless the Human Owner validly accepts the residual risk and the main standard permits that acceptance.
+
+*Concretization of: A1, A4, B4.*
+
+## Role rotation and review independence
+
+Roles are task-specific, not permanent identities.
+
+The Human Owner may assign participants according to capability, tool availability, context limits and risk. A participant may implement one task and review another.
+
+Changing a role label inside the same uninterrupted context does not by itself create independent review. Stronger independence comes from one or more of:
+
+* a separate participant;
+* a fresh context without hidden implementation reasoning;
+* an isolated workspace;
+* direct examination of the diff and evidence;
+* human review.
+
+For normal-risk work, one participant may coordinate and implement. For higher-risk work, implementation and final review should remain separated where feasible.
+
+*Concretization of: A4, A5, A7, B14.*
+
+## Degraded modes
+
+**Only one AI agent is available.** Use the agent as Implementer, then perform a separate review pass in a fresh context where possible. Require human review before integration when risk or A1 requires it. Record that independent multi-agent review was unavailable.
+
+**No worktree support.** Use separate clones or serialize access to one working tree with explicit handovers; concurrent writers remain the failure mode to avoid.
+
+**No local execution capability.** Prepare patches and test instructions, but report validation as `not-run`. A participant with target-environment access performs the checks before integration (B14 — a participant without target-environment access cannot claim target verification).
+
+**Unequal tool access.** Assign roles according to actual reach. A read-only participant can review. A participant without target-environment access cannot claim target verification.
+
+**One participant must make a review fix.** The fix should remain attributable. Either return it to the Implementer or make it in a separate commit/branch that is reviewed by another participant or the Human Owner.
+
+*Concretization of: A1, A3, A4, A7, B3, B14.*
+
+## Minimum definition of done for paired work
+
+Paired work can be reported complete when:
+
+* the task contract and acceptance criteria are satisfied;
+* implementation is attributable;
+* the actual diff has received the required review;
+* tests and checks have evidence or are explicitly marked not run;
+* personal-data, secret and environment-specific-content controls pass;
+* documentation and CHANGELOG agree with the implementation;
+* rollback is documented where required;
+* blocking findings are resolved or validly escalated;
+* the authorized Integrator has approved integration.
+
+*Concretization of: A2, A3, A4, A5, B2, B3.*
+
+## Anti-patterns
+
+* Directories or permanent branches named after AI vendors, products or models.
+* Two independent writers modifying the same working tree concurrently.
+* Treating chat history as the only task contract or handover.
+* Letting the Implementer approve its own work merely by changing its role label.
+* Allowing a Reviewer to silently rewrite the implementation without attributable review.
+* Claiming tests passed when they were not run in an environment capable of running them.
+* Storing role assignment, private paths or product account identifiers in public project files.
+* Assuming a clean current tree means the Git history is safe to publish.
+* Automatically merging or deploying because two agents agreed.
+* Dividing parallel work without explicit boundaries or combined integration testing.
+
+*Concretization of: A1, A2, A3, A4, A5, B3, B9, B14.*
+
+---
+
+# Change log for this appendix
+
+**v0.57** — The appendix introduced as a separate file, as the standard's second descriptive appendix (decision ADR-017 in the maintenance project's decision log). Origin: a proposal submitted via the public repo's issue channel per the External publication routine, pre-screened, de-identification-reviewed and classified at intake as an interpretability-gap treatment (no explicit pre-classification accompanied the submission; the maintainer classified it, since the appendix concretizes existing principles rather than proposing a new normative rule). Content edited from the submitted draft: overlap with A2, the clean-snapshot rule and the implementation appendix's parallel-session entries reduced to cross-references; hosting-service-specific structure items reframed as examples per the principle-first discipline; normative verbs reviewed so that mandatory wording only restates existing main-standard rules. The version number follows the main document's minor per the same synchronization model as the implementation appendix (ADR-005 extended by ADR-017).

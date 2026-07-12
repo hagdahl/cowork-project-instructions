@@ -12,13 +12,15 @@ A standard for how AI agents (Claude Cowork and similar) shall work in technical
 
 The companion [`cowork-implementation-appendix.md`](cowork-implementation-appendix.md) is descriptive: observed behaviors in common environment combinations (cloud-sync + Git friction, stdio service startup windows, encoding traps). Agents fetch it when an entry's area is touched — it is not pasted into project instructions.
 
+The companion [`agent-pairing-appendix.md`](agent-pairing-appendix.md) describes an agent-neutral, role-based collaboration pattern for isolated workspaces, durable handovers, independent review and human-controlled integration. Read it when two or more agents or humans collaborate in the same repository — like the implementation appendix, it is descriptive and fetched when relevant.
+
 ## What is in the standard
 
 PART A: human in the loop, secrets and personal data, Git and rollback, validation and self-verification, definition of done, idempotency, least privilege. PART B: architecture analysis, changelog, handover, decision log, user guide, environment pinning, data quality/schema, error handling, structure and naming, glossary, compute choice, proportionate control, centralized configuration, execution vs target environment. Plus a start sequence for new projects, an ongoing work cycle, conflict resolution and a reporting format.
 
 ## Verify the documents
 
-`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the two documents:
+`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the three documents:
 
 ```
 python tools/qa_static_checks.py
