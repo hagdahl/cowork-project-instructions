@@ -1,6 +1,6 @@
 # Cowork — Agent pairing appendix (role-based multi-agent collaboration)
 
-> Version 0.57
+> Version 0.58
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -508,5 +508,7 @@ Paired work can be reported complete when:
 ---
 
 # Change log for this appendix
+
+**v0.58** — Content unchanged. Version marking bumped to v0.58 per ADR-005/017 in connection with the main document's v0.58 (two A4 concretizations; fourteen new implementation-appendix entries). The implementation appendix's extended *Parallel agent sessions* entry now cross-references this appendix's attribution discipline; no text here changed.
 
 **v0.57** — The appendix introduced as a separate file, as the standard's second descriptive appendix (decision ADR-017 in the maintenance project's decision log). Origin: a proposal submitted via the public repo's issue channel per the External publication routine, pre-screened, de-identification-reviewed and classified at intake as an interpretability-gap treatment (no explicit pre-classification accompanied the submission; the maintainer classified it, since the appendix concretizes existing principles rather than proposing a new normative rule). Content edited from the submitted draft: overlap with A2, the clean-snapshot rule and the implementation appendix's parallel-session entries reduced to cross-references; hosting-service-specific structure items reframed as examples per the principle-first discipline; normative verbs reviewed so that mandatory wording only restates existing main-standard rules. The version number follows the main document's minor per the same synchronization model as the implementation appendix (ADR-005 extended by ADR-017).
