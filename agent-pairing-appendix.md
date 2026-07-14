@@ -1,6 +1,6 @@
 # Cowork — Agent pairing appendix (role-based multi-agent collaboration)
 
-> Version 0.58
+> Version 0.59
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -412,6 +412,8 @@ verdict: changes-requested
 Describe remaining risk and who is authorized to accept it.
 ```
 
+Findings carry a lifecycle that outlives the single verdict. When work continues across related issues, commits or release loops, a re-review handover includes a **findings register** that marks each earlier finding — including advisories from related reviews — as open, resolved, accepted, deferred or superseded. *Accepted* means the authorized Human Owner has accepted the residual risk, recorded with a reference to that decision — an Implementer's acknowledgment does not close a finding. This prevents a successful blocking-finding correction from being read as closure of every known observation; advisories are the findings most easily lost between loops. Finding references use an unambiguous namespace, prefixed per review round where several reviews coexist (e.g. `I5-BF-2` for issue 5's blocking finding 2), so they collide neither with the main standard's principle identifiers nor with each other across rounds.
+
 *Concretization of: A1, A4, A5, B3, B4.*
 
 ## Public-repository boundary and safety gates
@@ -508,6 +510,8 @@ Paired work can be reported complete when:
 ---
 
 # Change log for this appendix
+
+**v0.59** — First content change since the appendix's introduction: the *Review template* section gains the findings-register discipline — re-review handovers carry a register marking each earlier finding (including advisories from related reviews) as open/resolved/accepted/deferred/superseded — *accepted* is an owner decision with a recorded reference — with an unambiguous, round-prefixed finding namespace (`I5-BF-2`) that collides neither with the main standard's principle identifiers nor across rounds (round-2 clarifications per I5-ADV-2). From the v0.58 review loop's recorded lessons (both roles); published for review as issue #5 before implementation.
 
 **v0.58** — Content unchanged. Version marking bumped to v0.58 per ADR-005/017 in connection with the main document's v0.58 (two A4 concretizations; fourteen new implementation-appendix entries). The implementation appendix's extended *Parallel agent sessions* entry now cross-references this appendix's attribution discipline; no text here changed.
 

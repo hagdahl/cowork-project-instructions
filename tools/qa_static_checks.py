@@ -33,7 +33,7 @@ Usage:
   python qa_static_checks.py [--root <project-root>] [--json]
 
 The project root defaults to the nearest ancestor of the script's directory
-that contains both documents (works in the maintenance layout 03_src/tools/
+that contains all three documents (works in the maintenance layout 03_src/tools/
 and in the public-repo layout tools/). This code-position derivation is
 deliberate and acceptable per B13 because it locates project-internal *logic*
 files, not writable pipeline data. Use --root when checking copies elsewhere.
@@ -143,10 +143,11 @@ def check_point8_version_sync(main_version: str, appendix_version: str,
 
 
 def default_root() -> Path:
-    """Nearest ancestor of the script's directory containing both documents."""
+    """Nearest ancestor of the script's directory containing all three documents."""
     here = Path(__file__).resolve().parent
     for candidate in (here, *here.parents):
-        if (candidate / MAIN_DOC).is_file() and (candidate / APPENDIX_DOC).is_file():
+        if all((candidate / d).is_file()
+               for d in (MAIN_DOC, APPENDIX_DOC, PAIRING_DOC)):
             return candidate
     return here.parent.parent  # maintenance-layout fallback; --root overrides
 
@@ -154,7 +155,7 @@ def default_root() -> Path:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=default_root(),
-                        help="project root containing the two documents")
+                        help="project root containing the three documents")
     parser.add_argument("--json", action="store_true", dest="as_json",
                         help="emit machine-readable JSON instead of the summary")
     args = parser.parse_args(argv)
