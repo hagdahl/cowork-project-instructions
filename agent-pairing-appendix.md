@@ -1,6 +1,6 @@
 # Cowork — Agent pairing appendix (role-based multi-agent collaboration)
 
-> Version 0.59
+> Version 0.60
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -286,7 +286,28 @@ Describe the observable result.
 
 The task contract is the durable source of truth. Chat transcripts may provide context but should not be the only statement of scope or acceptance (B3 — chat history is not a handover mechanism).
 
+**Deliverable-facing identification is a domain and contract property.** Some deliverable classes are designed to identify parties — reference lists, tender responses, application documents. Whether identifying information belongs *inside* such a deliverable is decided by the deliverable's domain convention and the task contract, so contracts for such deliverables state the identification expectation explicitly (and, conversely, a task that requires anonymised deliverables says so explicitly). See *Public-repository boundary and safety gates* for the boundary against A2.
+
 *Concretization of: A1, A2, A4, A5, B3, B4.*
+
+## Standing authorization for recurring and asynchronous role work
+
+A Human Owner may give a bounded role a standing mandate to act on recurring triggers — scheduled monitoring, asynchronous review rounds, agreed follow-up actions — without requesting confirmation before every execution. The main standard's A1 recognizes such a recorded, bounded standing authorization as a form of explicit approval for the enumerated action class; this section describes what the durable record contains so that the envelope is auditable.
+
+The durable task contract states:
+
+* the trigger or cadence and the observation window;
+* the sources the role may read;
+* the external writes that are authorized (for example issue comments);
+* decisions delegated to the role;
+* actions reserved for the Human Owner;
+* escalation predicates;
+* reporting destinations; and
+* expiry or revocation conditions.
+
+Within that recorded authorization envelope, the participant acts when triggered and reports afterwards. The standing mandate should not be converted into a recurring confirmation prompt — over-asking defeats the purpose of monitoring and delays the correction loop. New questions concerning security, scope, personal data, production, cost or irreversible effects that fall outside the envelope are escalated to the Human Owner. Review authority does not imply authority to merge, publish, deploy, close another participant's issue or accept residual risk. Human Owner decisions recorded in the durable issue or task history remain applicable in later runs until superseded.
+
+*Concretization of: A1, A4, A7, B3, B4, B14.*
 
 ## Standard work cycle
 
@@ -317,6 +338,8 @@ The Reviewer:
 3. reproduces proportionate tests where access permits;
 4. checks acceptance criteria, rollback, data exposure and documentation consistency;
 5. records findings and residual risk.
+
+**Material unverified claims follow the task contract's evidence path before deletion.** A claim the Reviewer cannot trace to the task's designated sources is *unverified*, not established as false — a designated single source of truth is rarely a complete record. For a material claim, where the task contract permits and the owner or source-holding participant is reachable, the finding routes to them for confirmation; a documented confirmation from a participant competent and authorized for that fact becomes part of the evidence base, while technical, legal or safety claims still need primary or corroborating support. Where the holder is unavailable or the contract restricts the evidence path, the honest outcomes are omission or an explicit pending marker — not silent deletion, and not unconditional escalation of immaterial points. Deletion after the contract's evidence path is exhausted can be the correct outcome; deletion *instead of* the evidence path is itself a correctness risk. Facts confirmed this way should flow back into the source document so the source improves over time. (This applies the main standard's uncertainty rule to the review step.)
 
 ### 5. Correct
 
@@ -425,6 +448,7 @@ What collaboration adds on top of those rules:
 * **Role records are the only collaboration metadata that goes public.** Committed and published records use role names and non-identifying task identifiers. Runtime identity mappings (which product or account filled which role), private paths and service details stay in local, non-version-controlled files; pseudonym-to-identity mappings stay outside every repository worktree. `.gitignore` is defense in depth, not permission to store private data inside the project root (this restates A2).
 * **Per-handover gates.** Before handover or review: inspect the complete staged diff; run the task contract's required tests and checks; review generated and intermediate output directories; scan proportionately for secrets, personal data and environment-specific content; update CHANGELOG and rollback instructions where required.
 * **Pre-publication gates are unchanged** — the main standard's clean-snapshot rule and history inspection apply regardless of how many participants produced the content, with the review and Human Owner approval defined by the task's risk level (A1).
+* **Deliverable-facing identification is not an A2 exemption — and A2 is not a deliverable-content rule.** When a deliverable's domain convention requires identifying parties (see *Task contract*), a reviewer raises a finding when the task contract's data constraints are violated, not when the deliverable identifies parties it is designed to identify. Four questions stay separate: what the deliverable itself identifies (the domain and the task contract decide), what may enter version control or publication (A2 and the clean-snapshot rule decide), how content is stored, retained and transmitted (A2's discipline applies in full), and which recipients and identifiers are necessary (A2's minimization applies in full). A domain convention justifies named parties inside a private deliverable but waives nothing in A2 and authorizes no external send.
 
 *Concretization of: A1, A2, A3, A4, A5, A7, B14.*
 
@@ -436,7 +460,7 @@ Recommended sequence:
 
 1. record the disputed point and evidence;
 2. distinguish factual, design, risk-acceptance and preference disagreements;
-3. test factual claims where possible;
+3. test factual claims where possible — a claim that cannot be traced to the task's designated sources follows the review step's evidence path (unverified is not the same as false);
 4. escalate unresolved security, scope, production, cost, personal-data or irreversible-action questions to the Human Owner (this restates the main standard's uncertainty rule and A1);
 5. record the resulting decision (B4).
 
@@ -510,6 +534,8 @@ Paired work can be reported complete when:
 ---
 
 # Change log for this appendix
+
+**v0.60** — Three additions from the public repo's issues #6–#8, all interpretability-gap concretizations confirmed at intake. (1) New section *Standing authorization for recurring and asynchronous role work* (from issue #6, the first Reviewer-authored proposal): the durable contract contents of a recorded authorization envelope — trigger/cadence, readable sources, authorized external writes, delegated decisions, reserved actions, escalation predicates, reporting destinations, expiry/revocation — concretizing the main document's simultaneous A1 clarification (a recorded, bounded standing authorization is a form of explicit approval; recorded per the Human Owner's contract addendum on the issue). (2) *Task contract* and *Public-repository boundary and safety gates* gain the deliverable-identification boundary (from issue #7): what a deliverable identifies is a domain/contract property, distinct from version-control/publication admission, storage/retention/transmission and recipient minimization — A2 is narrowed in none of the four (the intake screening's advisory condition). (3) The *Review* step and the conflict protocol gain the evidence-path discipline for unverified claims (from issue #8): unverified ≠ false, material claims route to the competent source-holder before deletion, with the screening advisory's materiality, competence and contract conditions and the honest fallback outcomes (omission or pending marker). Sources are fully de-identified field reports; version sync per ADR-005/017.
 
 **v0.59** — First content change since the appendix's introduction: the *Review template* section gains the findings-register discipline — re-review handovers carry a register marking each earlier finding (including advisories from related reviews) as open/resolved/accepted/deferred/superseded — *accepted* is an owner decision with a recorded reference — with an unambiguous, round-prefixed finding namespace (`I5-BF-2`) that collides neither with the main standard's principle identifiers nor across rounds (round-2 clarifications per I5-ADV-2). From the v0.58 review loop's recorded lessons (both roles); published for review as issue #5 before implementation.
 

@@ -1,6 +1,6 @@
 # Cowork — Implementation Appendix (observed environment behaviors)
 
-> Version 0.59
+> Version 0.60
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -311,6 +311,8 @@ A revision that does not pass all points is not ready for publication.
 # Change log for this appendix
 
 In reverse chronological order.
+
+**v0.60** — Content unchanged. Version marking bumped to v0.60 per ADR-005 in connection with the main document's v0.60 (an A1 clarification on recorded, bounded standing authorization) and the agent pairing appendix's three additions from the public repo's issues #6–#8. No text here changed.
 
 **v0.59** — One new entry in **Operational frictions**: *Verify a rewritten public history as unreachability from public refs, not as non-existence* (A3/A4) — from the v0.58 review loop's recorded lessons (the reviewer's history-amendment verification), published for review as issue #5 before implementation. Rationale corrected in review round 2 (I5-BF-2): the dereferenced tag value is derived from the tag object, not a separately movable ref — the double read detects a stale un-pushed public tag ref or a tag object targeting the wrong commit. No other entries changed.
 
