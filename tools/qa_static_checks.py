@@ -9,7 +9,7 @@ Automates the mechanically checkable parts of the QA checklist
                                     once each, in order, in the main document.
   Point 2 (cross-reference validity): every inline principle reference
                                     (A<n>, B<n>, B12.1, B12.2) in the normative
-                                    text of all three documents resolves to an
+                                    text of all four documents resolves to an
                                     existing principle. The change-log sections
                                     are exempt: historical entries may quote
                                     numbering from external proposal documents
@@ -19,7 +19,8 @@ Automates the mechanically checkable parts of the QA checklist
                                     document.
   Point 8 (partial, version sync) : each descriptive appendix's minor version
                                     equals the main document's minor (ADR-005;
-                                    extended to the pairing appendix by ADR-017).
+                                    extended to the pairing appendix by ADR-017
+                                    and to the orchestration appendix by ADR-019).
 
 Design constraints (per the standard itself):
   - Python 3 standard library only (appendix: critical scripts are stdlib-only).
@@ -33,7 +34,7 @@ Usage:
   python qa_static_checks.py [--root <project-root>] [--json]
 
 The project root defaults to the nearest ancestor of the script's directory
-that contains all three documents (works in the maintenance layout 03_src/tools/
+that contains all four documents (works in the maintenance layout 03_src/tools/
 and in the public-repo layout tools/). This code-position derivation is
 deliberate and acceptable per B13 because it locates project-internal *logic*
 files, not writable pipeline data. Use --root when checking copies elsewhere.
@@ -49,6 +50,7 @@ from pathlib import Path
 MAIN_DOC = "cowork-project-instructions.md"
 APPENDIX_DOC = "cowork-implementation-appendix.md"
 PAIRING_DOC = "agent-pairing-appendix.md"
+ORCHESTRATION_DOC = "agent-orchestration-appendix.md"
 
 EXPECTED_A = [f"A{i}" for i in range(1, 8)]      # A1-A7
 EXPECTED_B = [f"B{i}" for i in range(1, 15)]     # B1-B14
@@ -143,11 +145,11 @@ def check_point8_version_sync(main_version: str, appendix_version: str,
 
 
 def default_root() -> Path:
-    """Nearest ancestor of the script's directory containing all three documents."""
+    """Nearest ancestor of the script's directory containing all four documents."""
     here = Path(__file__).resolve().parent
     for candidate in (here, *here.parents):
         if all((candidate / d).is_file()
-               for d in (MAIN_DOC, APPENDIX_DOC, PAIRING_DOC)):
+               for d in (MAIN_DOC, APPENDIX_DOC, PAIRING_DOC, ORCHESTRATION_DOC)):
             return candidate
     return here.parent.parent  # maintenance-layout fallback; --root overrides
 
@@ -155,7 +157,7 @@ def default_root() -> Path:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=default_root(),
-                        help="project root containing the three documents")
+                        help="project root containing the four documents")
     parser.add_argument("--json", action="store_true", dest="as_json",
                         help="emit machine-readable JSON instead of the summary")
     args = parser.parse_args(argv)
@@ -163,7 +165,8 @@ def main(argv=None) -> int:
     main_path = args.root / MAIN_DOC
     appendix_path = args.root / APPENDIX_DOC
     pairing_path = args.root / PAIRING_DOC
-    for p in (main_path, appendix_path, pairing_path):
+    orchestration_path = args.root / ORCHESTRATION_DOC
+    for p in (main_path, appendix_path, pairing_path, orchestration_path):
         if not p.is_file():
             print(f"ERROR: document not found: {p}", file=sys.stderr)
             return 2
@@ -171,29 +174,35 @@ def main(argv=None) -> int:
     main_text = read_doc(main_path)
     appendix_text = read_doc(appendix_path)
     pairing_text = read_doc(pairing_path)
+    orchestration_text = read_doc(orchestration_path)
 
     main_version, main_hdr_errors = extract_header_version("main", main_text)
     appendix_version, app_hdr_errors = extract_header_version("appendix", appendix_text)
     pairing_version, pair_hdr_errors = extract_header_version("pairing", pairing_text)
+    orchestration_version, orch_hdr_errors = extract_header_version("orchestration", orchestration_text)
 
     results = [
         check_point1_numbering(main_text),
         check_point2_crossrefs("main", main_text),
         check_point2_crossrefs("appendix", appendix_text),
         check_point2_crossrefs("pairing", pairing_text),
+        check_point2_crossrefs("orchestration", orchestration_text),
         check_point6_version_consistency(main_text, main_version),
         check_point8_version_sync(main_version, appendix_version),
         check_point8_version_sync(main_version, pairing_version,
                                   label="pairing appendix", suffix="_pairing"),
+        check_point8_version_sync(main_version, orchestration_version,
+                                  label="orchestration appendix", suffix="_orchestration"),
     ]
-    if main_hdr_errors or app_hdr_errors or pair_hdr_errors:
+    if main_hdr_errors or app_hdr_errors or pair_hdr_errors or orch_hdr_errors:
         results.append({"check": "header_version_markings", "ok": False,
-                        "errors": main_hdr_errors + app_hdr_errors + pair_hdr_errors})
+                        "errors": main_hdr_errors + app_hdr_errors + pair_hdr_errors + orch_hdr_errors})
 
     all_ok = all(r["ok"] for r in results)
     report = {"root": str(args.root), "main_version": main_version,
               "appendix_version": appendix_version,
               "pairing_version": pairing_version,
+              "orchestration_version": orchestration_version,
               "all_ok": all_ok, "results": results}
 
     if args.as_json:
@@ -206,7 +215,7 @@ def main(argv=None) -> int:
                 print(f"       - {e}")
         print(f"\nResult: {'ALL GREEN' if all_ok else 'FAILURES FOUND'} "
               f"(main v{main_version}, appendix v{appendix_version}, "
-              f"pairing v{pairing_version})")
+              f"pairing v{pairing_version}, orchestration v{orchestration_version})")
     return 0 if all_ok else 1
 
 

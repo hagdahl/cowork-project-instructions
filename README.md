@@ -14,13 +14,15 @@ The companion [`cowork-implementation-appendix.md`](cowork-implementation-append
 
 The companion [`agent-pairing-appendix.md`](agent-pairing-appendix.md) describes an agent-neutral, role-based collaboration pattern for isolated workspaces, durable handovers, independent review and human-controlled integration. Read it when two or more agents or humans collaborate in the same repository — like the implementation appendix, it is descriptive and fetched when relevant.
 
+The companion [`agent-orchestration-appendix.md`](agent-orchestration-appendix.md) describes a model-agnostic pattern for one participant to run a single bounded task across many ephemeral sub-agents — fan out → loop → verify → compose. Read it when orchestrating sub-agents *within* one role; the pairing appendix covers collaboration *between* durable roles, and this appendix defers to it for independent review and workspace isolation. Like the other appendices, it is descriptive and fetched when relevant.
+
 ## What is in the standard
 
 PART A: human in the loop, secrets and personal data, Git and rollback, validation and self-verification, definition of done, idempotency, least privilege. PART B: architecture analysis, changelog, handover, decision log, user guide, environment pinning, data quality/schema, error handling, structure and naming, glossary, compute choice, proportionate control, centralized configuration, execution vs target environment. Plus a start sequence for new projects, an ongoing work cycle, conflict resolution and a reporting format.
 
 ## Verify the documents
 
-`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the three documents:
+`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the four documents:
 
 ```
 python tools/qa_static_checks.py

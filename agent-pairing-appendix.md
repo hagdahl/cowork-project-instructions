@@ -1,6 +1,6 @@
 # Cowork — Agent pairing appendix (role-based multi-agent collaboration)
 
-> Version 0.60
+> Version 0.61
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -30,6 +30,7 @@ Like the implementation appendix, this appendix is **descriptive, not normative*
 * Not a replacement for the project's task, handover, decision and changelog records.
 * Not a product-specific configuration guide.
 * Not a guarantee of independent review merely because two product names appear in a workflow.
+* Not a description of how a single role internally orchestrates ephemeral sub-agents to execute one bounded task — that is the agent orchestration appendix (`agent-orchestration-appendix.md`). This appendix governs collaboration *between* durable roles; that one governs programmatic execution *within* a role.
 
 *Concretization of: A1, A4, A5, B3.*
 
@@ -439,6 +440,21 @@ Findings carry a lifecycle that outlives the single verdict. When work continues
 
 *Concretization of: A1, A4, A5, B3, B4.*
 
+## Split-surface review reporting (public verdict, private evidence)
+
+A review may be reported across more than one surface — a public collaboration surface (issues, pull requests) and a private, access-limited record — when the verdict can be published but the supporting evidence cannot safely be. This separates the *publication class of the verdict* from the *publication class of its evidence*, without letting either weaken the review. It applies after A1 has authorized the review action itself.
+
+Where the surfaces differ, the **task contract** classifies the review destinations and the disclosure constraints: which surface carries the verdict, which carries the evidence, and what must not become public. On the public surface, publish only what is safe — the verdict, public evidence, the finding identifiers and lifecycle states, and the next required action. Restricted evidence and full finding detail are retained in an **approved private review record** tied to the task contract's destination, audience and disclosure constraints.
+
+Discipline:
+
+* The **same finding lifecycle** (open / resolved / accepted / deferred / superseded) is preserved across both surfaces, using the same finding namespace as the *Review template*.
+* Sanitization for the public surface must not change the verdict, erase that activity occurred, or overstate verification — a public "no findings" or "no activity" result that hides real findings is a misrepresentation (A4).
+* A private or local record is not an A2 exemption: it remains subject to A2 in full (secret non-reproduction, data minimization, access limitation), and a public link or reference must not reveal the existence or location of a private record when that fact is itself sensitive.
+* Public finding identifiers and lifecycle states are required only where their disclosure is safe. When a finding — or even its category or existence — cannot safely be public, preserve its lifecycle in the approved private record and route the matter to the Human Owner; never manufacture a misleading public verdict or a false "no activity" result to fill the gap.
+
+*Concretization of: A1, A2, A4, A7, B3, B4, B14.*
+
 ## Public-repository boundary and safety gates
 
 Multi-agent collaboration does not reduce A2's requirements — every participant assesses content before it enters version control, and the main standard's rules own this area in full: A2 (secrets and personal data, indirect identifiers, staging discipline — named files or patch mode, never blanket staging where personal-data risk exists) and *Publication from a clean snapshot* under Mandatory project artifacts (a clean current tree does not prove a clean history; public artifacts are built from a fresh snapshot).
@@ -534,6 +550,8 @@ Paired work can be reported complete when:
 ---
 
 # Change log for this appendix
+
+**v0.61** — Two changes. **(1)** New section **Split-surface review reporting (public verdict, private evidence)** (issue #9): it separates the publication class of the verdict from that of its evidence — the task contract classifies destinations and disclosure constraints; the public surface carries only the safe verdict, public evidence, finding identifiers/lifecycle and next action; restricted evidence stays in an approved private record tied to the contract; the same finding lifecycle is preserved across surfaces; sanitization cannot change the verdict, erase activity or overstate verification; a private record is not an A2 exemption; and public identifiers are conditional on safe disclosure, with Human Owner escalation when a finding's existence is itself sensitive (reviewer I9-ADV-1). Concretizes A1, A2, A4, A7, B3, B4, B14. **(2)** A reciprocal cross-reference in *What this appendix is not* pointing to the new third descriptive appendix `agent-orchestration-appendix.md` (which points back here) — the two multi-agent appendices are complementary and non-overlapping (this appendix owns collaboration between durable roles; the orchestration appendix owns a single role's intra-task sub-agent execution). Version sync per ADR-005/017; per ADR-019 and issue #9. No other text changed.
 
 **v0.60** — Three additions from the public repo's issues #6–#8, all interpretability-gap concretizations confirmed at intake. (1) New section *Standing authorization for recurring and asynchronous role work* (from issue #6, the first Reviewer-authored proposal): the durable contract contents of a recorded authorization envelope — trigger/cadence, readable sources, authorized external writes, delegated decisions, reserved actions, escalation predicates, reporting destinations, expiry/revocation — concretizing the main document's simultaneous A1 clarification (a recorded, bounded standing authorization is a form of explicit approval; recorded per the Human Owner's contract addendum on the issue). (2) *Task contract* and *Public-repository boundary and safety gates* gain the deliverable-identification boundary (from issue #7): what a deliverable identifies is a domain/contract property, distinct from version-control/publication admission, storage/retention/transmission and recipient minimization — A2 is narrowed in none of the four (the intake screening's advisory condition). (3) The *Review* step and the conflict protocol gain the evidence-path discipline for unverified claims (from issue #8): unverified ≠ false, material claims route to the competent source-holder before deletion, with the screening advisory's materiality, competence and contract conditions and the honest fallback outcomes (omission or pending marker). Sources are fully de-identified field reports; version sync per ADR-005/017.
 
