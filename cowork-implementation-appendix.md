@@ -1,6 +1,6 @@
 # Cowork — Implementation Appendix (observed environment behaviors)
 
-> Version 0.61
+> Version 0.62
 > Appendix to `cowork-project-instructions.md`. The version number follows the main document's number.
 
 ---
@@ -290,6 +290,8 @@ Best practices from external sources are not baked into the standard or this app
 |---|---|---|---|
 | https://github.com/fltman/project-scaffolder | Template structure for agent instructions per project type (`templates/`); context-budget reasoning for instruction files (`docs/best-practices.md`) | When scaffolding agent instructions for new projects; at size review/extraction review of the standard | 2026-07-02 |
 | https://github.com/hagdahl/cowork-project-instructions | The standard's own publication surface: current published version of both documents, lessons-submission channel (GitHub Issues with structured templates), QA tool scripts | When a consuming agent needs the current standard version; before every revision (the maintainer reads open issues per the External publication routine) | 2026-07-03 |
+| https://agents.md | Vendor-neutral agent-instruction-file format (`AGENTS.md`): purpose, plain-Markdown shape, stewardship under an open foundation at the Linux Foundation, and cross-tool adoption | When implementing or reviewing the agent bootstrap contract, or when a supported client's instruction handling changes | 2026-07-18 |
+| https://code.claude.com/docs/en/memory | A client's instruction-file loading: default project file, `@`-import (bounded depth) and nested per-directory files, and their load order and precedence — the load-mode facts behind the supported-client inventory | When recording or re-verifying a client's load evidence, or when a client tool changes | 2026-07-18 |
 
 Note on the first entry: the source has a single commit and unknown maintenance status — it is treated as a source of ideas, not as an authority on maintenance model (it itself lacks a changelog, a decision log and history).
 
@@ -313,6 +315,8 @@ A revision that does not pass all points is not ready for publication.
 # Change log for this appendix
 
 In reverse chronological order.
+
+**v0.62** — Stage 1 (ADR-020 consolidation): version marking bumped to v0.62 per ADR-005 in connection with the main document's v0.62 (the agent pairing and agent orchestration appendices consolidated into `agent-collaboration-appendix.md`, the former filenames retained as anchor-compatible shims); no appendix text changed at Stage 1. **Stage 2 (ADR-021/022):** two entries added to *External references — fetched before work* for the agent bootstrap contract — the vendor-neutral agent-instruction-file format and a client's instruction-file loading behavior — fetched fresh against primary sources on 2026-07-18; no observed-behaviors entry changed.
 
 **v0.61** — One new entry in **Operational frictions** (issue #10, A4/A3/B8): *Evidence captured from console output is transcribed verbatim, and a pre-commit capture records the base, not the result* — per-line verbatim content with normalized terminators, a single trailing newline, a `git diff --check` gate, the base-vs-result distinction for pre-commit captures, and an amend boundary keyed to shared/published reachability (reviewer I10-BF-1: amend is the default only while the commit is local, unpublished, unshared, unpushed, untagged and unreferenced; otherwise child commits, and any exceptional rewrite follows the main document's authorized history-rewrite path). The **Agent and bridge asymmetries** mounted-view stale-content entry gains one sentence (LX-4): accept a copy consumed through the mount only after its hash matches the owning-side source — a fresh filename can bypass some path-keyed stale caches, but hash equality with the owning side is the reliable predicate (bounded per reviewer finding V61-BF-4). Version marking to v0.61 per ADR-005 (the main document's v0.61 bundle).
 

@@ -12,17 +12,17 @@ A standard for how AI agents (Claude Cowork and similar) shall work in technical
 
 The companion [`cowork-implementation-appendix.md`](cowork-implementation-appendix.md) is descriptive: observed behaviors in common environment combinations (cloud-sync + Git friction, stdio service startup windows, encoding traps). Agents fetch it when an entry's area is touched — it is not pasted into project instructions.
 
-The companion [`agent-pairing-appendix.md`](agent-pairing-appendix.md) describes an agent-neutral, role-based collaboration pattern for isolated workspaces, durable handovers, independent review and human-controlled integration. Read it when two or more agents or humans collaborate in the same repository — like the implementation appendix, it is descriptive and fetched when relevant.
+The companion [`agent-collaboration-appendix.md`](agent-collaboration-appendix.md) describes agent-neutral multi-agent collaboration in three parts: **role-based pairing** (isolated workspaces, durable handovers, independent review and human-controlled integration between durable roles), **sub-agent orchestration** (one role running a single bounded task across many ephemeral sub-agents — fan out → loop → verify → compose), and **shared-workspace coordination** (asynchronous peer agents sharing an append-only artifact space across hosts — producer identity, a single-writer consensus index, an authorization envelope). Read it when two or more agents or humans collaborate in one repository, when orchestrating sub-agents within one role, or when peer agents coordinate asynchronously across hosts. Like the implementation appendix, it is descriptive and fetched when relevant.
 
-The companion [`agent-orchestration-appendix.md`](agent-orchestration-appendix.md) describes a model-agnostic pattern for one participant to run a single bounded task across many ephemeral sub-agents — fan out → loop → verify → compose. Read it when orchestrating sub-agents *within* one role; the pairing appendix covers collaboration *between* durable roles, and this appendix defers to it for independent review and workspace isolation. Like the other appendices, it is descriptive and fetched when relevant.
+The former filenames [`agent-pairing-appendix.md`](agent-pairing-appendix.md) and [`agent-orchestration-appendix.md`](agent-orchestration-appendix.md) remain as anchor-compatible shims that redirect to the corresponding part of the collaboration appendix, so existing deep links keep working (ADR-020).
 
 ## What is in the standard
 
-PART A: human in the loop, secrets and personal data, Git and rollback, validation and self-verification, definition of done, idempotency, least privilege. PART B: architecture analysis, changelog, handover, decision log, user guide, environment pinning, data quality/schema, error handling, structure and naming, glossary, compute choice, proportionate control, centralized configuration, execution vs target environment. Plus a start sequence for new projects, an ongoing work cycle, conflict resolution and a reporting format.
+PART A: human in the loop, secrets and personal data, Git and rollback, validation and self-verification, definition of done, idempotency, least privilege. PART B: architecture analysis, changelog, handover, decision log, user guide, environment pinning, data quality/schema, error handling, structure and naming, glossary, compute choice, proportionate control, centralized configuration, execution vs target environment. Plus a start sequence for new projects, an agent bootstrap and instruction-files contract, an ongoing work cycle, conflict resolution and a reporting format.
 
 ## Verify the documents
 
-`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the four documents:
+`tools/qa_static_checks.py` (Python 3, standard library only) checks numbering integrity, cross-reference validity and version-marking consistency of the three canonical documents, plus anchor-compatible shim checks for the two former appendix filenames:
 
 ```
 python tools/qa_static_checks.py

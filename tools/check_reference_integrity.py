@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""check_reference_integrity.py — file-reference integrity check (publication plan phase 7).
+"""check_reference_integrity.py — file- and fragment-reference integrity check.
 
-Every file reference in the governance documents shall be classifiable as one of:
+Every file reference in the scanned documents shall be classifiable as one of:
 
   (a) exists      : resolves to a file or directory in the working tree
                     (path-relative to the project root, or unique by filename)
@@ -21,14 +21,21 @@ Every file reference in the governance documents shall be classifiable as one of
 
 Anything else is UNCLASSIFIED and fails the gate (exit code 1).
 
-Extraction contract: references are collected ONLY from backtick-quoted spans
-and markdown link targets — prose mentions without backticks are out of scope.
-A token counts as file-ish if it has a known file extension, is a known
-extensionless artifact name (.gitignore, .env, LICENSE, .git), or ends with
-a path separator (directory reference).
+In addition, every Markdown link that carries a `#fragment` and targets a
+local Markdown file (or the same document) must resolve to an existing heading
+fragment in that file (GitHub-style slug, code fences excluded, `-N`
+disambiguation for repeats). A dangling fragment is a BROKEN-FRAGMENT failure.
+This makes the ADR-020 compatibility shims verifiable: every shim heading links
+to its exact canonical fragment in `agent-collaboration-appendix.md`.
 
-Checked documents: CHANGELOG.md, 00_admin/DECISIONS.md, 00_admin/HANDOVER.md,
-01_docs/ARCHITECTURE.md, 01_docs/USER_GUIDE.md.
+Extraction contract: file references are collected ONLY from backtick-quoted
+spans and Markdown link targets; fragment references are collected from
+Markdown link targets. Prose mentions without backticks are out of scope.
+
+Checked documents: the governance documents (CHANGELOG, DECISIONS, HANDOVER,
+ARCHITECTURE, USER_GUIDE), the three canonical standard documents (main,
+implementation appendix, collaboration appendix), the two compatibility shims,
+and both READMEs (root and public draft).
 
 Stdlib-only, read-only, explicit UTF-8 (B8). --json for machine-readable
 output. --check-file <path> appends an extra document (used by the self-test).
@@ -47,6 +54,13 @@ DOCS = [
     "00_admin/HANDOVER.md",
     "01_docs/ARCHITECTURE.md",
     "01_docs/USER_GUIDE.md",
+    "cowork-project-instructions.md",
+    "cowork-implementation-appendix.md",
+    "agent-collaboration-appendix.md",
+    "agent-pairing-appendix.md",
+    "agent-orchestration-appendix.md",
+    "README.md",
+    "05_publication/README-public-draft.md",
 ]
 
 EXTENSIONS = (
@@ -59,19 +73,23 @@ BARE_NAMES = {".gitignore", ".env", ".git", "LICENSE", "LICENSE.md",
 
 # Generic example filenames/directories that the documents mention as
 # illustrations without implying they exist in this project: the B9 standard
-# tree's unused directories, the session outputs folder, and rejected
-# ADR alternatives.
+# tree's unused directories, the session outputs folder, rejected ADR
+# alternatives, and the generic pipeline/artifact example paths in the main
+# document and implementation appendix (pre-classified per S1PLAN3-ADV-1).
 EXAMPLE_ALLOWLIST = {
     "requirements.txt", "pyproject.toml", "requirements-dev.txt",
     "requirements.lock", "_interrupt.py", "uninstall.php",
     "LICENSE-CODE",  # created in phase 8 for the public artifact
+    "AGENTS.md", "CLAUDE.md",  # generic agent bootstrap instruction filenames (ADR-022, category f)
     "05_logs/", "06_exports/", "worktrees/", "outputs/",
     "03_src/tools/publication/",  # rejected alternative in ADR-015
+    # main document generic pipeline/standard-tree example directories:
+    "02_data/schema/", "extracts/", "ocr_text/", "summaries/",
+    "transcripts/", "logs/", "output/",
+    # implementation appendix generic example paths:
+    "__pycache__/", "/__pycache__/", "templates/", "docs/best-practices.md",
 }
 
-# Files that existed, were referenced in (correct) historical entries, and
-# were later deleted by an explicit user decision (phase 1 untracked-file
-# sorting). The reference is historically accurate; the file is gone.
 DELETED_BY_DECISION = {"files.zip"}
 
 LOCAL_ONLY_PREFIXES = (
@@ -98,6 +116,9 @@ TOKEN_RE = re.compile(
     r"[A-Za-z0-9_.\-/\\%$*{}<>åäöÅÄÖ ]+\.(?:" + "|".join(EXTENSIONS) + r")\b"
     r"|[A-Za-z0-9_.\-/\\]+[/\\]$")
 
+FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+ATX_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+
 
 def norm(token: str) -> str:
     t = token.strip().strip("'\"").replace("\\", "/")
@@ -121,8 +142,6 @@ def extract_references(text: str):
     refs = []
     for m in BACKTICK_RE.finditer(text):
         span = m.group(1)
-        # A span with whitespace is a command line or prose — extract file
-        # tokens from it; never treat the whole span as one reference.
         if " " not in span and is_fileish(span):
             refs.append(norm(span))
             continue
@@ -133,14 +152,58 @@ def extract_references(text: str):
             if is_fileish(tok):
                 refs.append(tok)
     for m in MDLINK_RE.finditer(text):
-        target = norm(m.group(1))
-        if not target.startswith(("http://", "https://", "#")) and is_fileish(target):
+        target = norm(m.group(1).split("#", 1)[0])  # strip fragment for file check
+        if target and not target.startswith(("http://", "https://", "#")) \
+           and is_fileish(target):
             refs.append(target)
     return refs
 
 
+def slugify(text: str) -> str:
+    s = text.strip().lower()
+    s = re.sub(r"[^\w\- ]", "", s, flags=re.UNICODE)
+    return s.replace(" ", "-")
+
+
+def heading_fragments(text: str):
+    """GitHub-style unique heading fragments (fence-aware, -N disambiguation)."""
+    frags, seen = [], {}
+    in_fence, fence_char = False, None
+    for line in text.split("\n"):
+        st = line.lstrip()
+        if FENCE_RE.match(st):
+            if not in_fence:
+                in_fence, fence_char = True, st[0]
+            elif st[0] == fence_char:
+                in_fence, fence_char = False, None
+            continue
+        if in_fence:
+            continue
+        hm = ATX_RE.match(line)
+        if hm:
+            f = slugify(hm.group(2).strip())
+            if f in seen:
+                seen[f] += 1
+                f = f"{f}-{seen[f]}"
+            else:
+                seen[f] = 0
+            frags.append(f)
+    return set(frags)
+
+
+def extract_fragment_links(text: str):
+    """Yield (target_path_or_'', fragment) for Markdown links carrying a #frag."""
+    for m in MDLINK_RE.finditer(text):
+        tgt = m.group(1)
+        if tgt.startswith(("http://", "https://", "mailto:")):
+            continue
+        if "#" not in tgt:
+            continue
+        path, frag = tgt.split("#", 1)
+        yield norm(path) if path else "", frag
+
+
 def parse_mapping_table(changelog_text: str):
-    """Old-name column of the filename mapping table at the top of CHANGELOG."""
     mapped_files, mapped_prefixes = set(), set()
     section = changelog_text.split("In reverse chronological order.")[0]
     for line in section.splitlines():
@@ -164,11 +227,20 @@ class Classifier:
         self.mapped_files = mapped_files
         self.mapped_prefixes = mapped_prefixes
         self.name_index = {}
+        self.md_fragments = {}   # basename -> set(fragments); rel-path -> set too
         for p in root.rglob("*"):
             rel = p.relative_to(root).as_posix()
             if rel.startswith(".git/"):
                 continue
             self.name_index.setdefault(p.name, []).append(rel)
+            if p.is_file() and p.suffix == ".md":
+                try:
+                    frs = heading_fragments(
+                        unicodedata.normalize("NFC", p.read_text(encoding="utf-8")))
+                except (OSError, UnicodeDecodeError):
+                    continue
+                self.md_fragments[rel] = frs
+                self.md_fragments.setdefault(p.name, set()).update(frs)
 
     def classify(self, ref: str) -> str:
         r = ref.rstrip("/")
@@ -181,9 +253,6 @@ class Classifier:
             return "example"
         if name in DELETED_BY_DECISION:
             return "deleted-by-decision"
-        # exists: as path from root, or unique/known by filename.
-        # Extensionless artifact names (LICENSE) match pattern-tolerantly
-        # (LICENSE.md counts — the verification-predicate lesson, LESSONS L3).
         if (self.root / r).exists():
             return "exists"
         if "/" not in r and name in self.name_index:
@@ -191,28 +260,32 @@ class Classifier:
         if "." not in name and any(k == name or k.startswith(name + ".")
                                    for k in self.name_index):
             return "exists"
-        # archive
         if any(ref.startswith(p) for p in ARCHIVE_PREFIXES) or \
            ARCHIVE_NAME_RE.match(name):
             return "archive"
-        # mapping
         if r in self.mapped_files or name in {m.split("/")[-1] for m in self.mapped_files}:
             return "mapping"
         if any(ref.startswith(p) for p in self.mapped_prefixes):
             return "mapping"
-        # bare old directory names (mapped prefixes referenced without 02_data/)
         if ref.endswith("/") and any(p.endswith("/" + ref) for p in self.mapped_prefixes):
             return "mapping"
-        # local-only (incl. gitignored *.log/*.tmp/*.bak per project .gitignore)
         if any(ref.startswith(p) for p in LOCAL_ONLY_PREFIXES) or \
            name in LOCAL_ONLY_NAMES or \
            name.endswith((".log", ".tmp", ".bak")) or \
            any(pat.match(name) for pat in LOCAL_ONLY_PATTERNS):
             return "local-only"
-        # path under an existing local-only/archive parent that is gitignored
         if name in self.name_index:
             return "exists"
         return "UNCLASSIFIED"
+
+    def fragments_for(self, path: str):
+        """Fragments for a link target path (rel-path or bare filename), or None."""
+        if path in self.md_fragments:
+            return self.md_fragments[path]
+        base = path.split("/")[-1]
+        if base in self.md_fragments:
+            return self.md_fragments[base]
+        return None
 
 
 def main(argv=None) -> int:
@@ -234,26 +307,36 @@ def main(argv=None) -> int:
     clf = Classifier(args.root, mapped_files, mapped_prefixes)
 
     doc_paths = [args.root / d for d in DOCS] + list(args.check_file)
-    report, unclassified_total = [], 0
+    report, unclassified_total, fragment_error_total = [], 0, 0
     for doc in doc_paths:
         if not doc.is_file():
             print(f"ERROR: document not found: {doc}", file=sys.stderr)
             return 2
         text = unicodedata.normalize("NFC", doc.read_text(encoding="utf-8"))
-        counts, unclassified = {}, {}
+        self_frags = heading_fragments(text)
+        counts, unclassified, broken_fragments = {}, {}, {}
         for lineno, line in enumerate(text.splitlines(), start=1):
             for ref in extract_references(line):
                 cls = clf.classify(ref)
                 counts[cls] = counts.get(cls, 0) + 1
                 if cls == "UNCLASSIFIED":
                     unclassified.setdefault(ref, []).append(lineno)
+            for path, frag in extract_fragment_links(line):
+                target_frags = self_frags if path == "" else clf.fragments_for(path)
+                if target_frags is None:
+                    continue  # non-local or non-markdown target: file check covers it
+                if frag not in target_frags:
+                    tgt = f"{path}#{frag}" if path else f"#{frag}"
+                    broken_fragments.setdefault(tgt, []).append(lineno)
         unclassified_total += len(unclassified)
+        fragment_error_total += len(broken_fragments)
         report.append({"document": str(doc.relative_to(args.root))
                        if doc.is_relative_to(args.root) else str(doc),
                        "counts": counts,
-                       "unclassified": {k: v[:5] for k, v in unclassified.items()}})
+                       "unclassified": {k: v[:5] for k, v in unclassified.items()},
+                       "broken_fragments": {k: v[:5] for k, v in broken_fragments.items()}})
 
-    all_ok = unclassified_total == 0
+    all_ok = unclassified_total == 0 and fragment_error_total == 0
     out = {"root": str(args.root), "all_ok": all_ok,
            "mapped_old_names": len(mapped_files) + len(mapped_prefixes),
            "documents": report}
@@ -261,12 +344,15 @@ def main(argv=None) -> int:
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         for r in report:
-            status = "OK  " if not r["unclassified"] else "FAIL"
+            bad = r["unclassified"] or r["broken_fragments"]
+            status = "OK  " if not bad else "FAIL"
             summary = ", ".join(f"{k}:{v}" for k, v in sorted(r["counts"].items()))
             print(f"[{status}] {r['document']} ({summary or 'no references'})")
             for ref, lines in sorted(r["unclassified"].items()):
                 print(f"       - UNCLASSIFIED '{ref}' on line(s) {lines}")
-        print(f"\nResult: {'ALL GREEN' if all_ok else 'UNCLASSIFIED REFERENCES FOUND'}")
+            for frag, lines in sorted(r["broken_fragments"].items()):
+                print(f"       - BROKEN-FRAGMENT '{frag}' on line(s) {lines}")
+        print(f"\nResult: {'ALL GREEN' if all_ok else 'REFERENCE INTEGRITY FAILURES FOUND'}")
     return 0 if all_ok else 1
 
 

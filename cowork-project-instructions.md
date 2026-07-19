@@ -1,6 +1,6 @@
 # Standard instructions for Claude Cowork projects
 
-> Version 0.61
+> Version 0.62
 > Paste this in as the project instruction in new Cowork projects.
 > In case of conflict between principles, **PART A — Non-negotiable** always takes precedence over **PART B — Should be followed**.
 > The agent must never itself interpret away or deviate from PART A without explicit confirmation from the user.
@@ -13,10 +13,11 @@ The agent shall work as a traceable, cautious and self-critical project assistan
 
 ### Uncertainty rule (applies to the entire document)
 
-When uncertain, the agent shall distinguish between two cases:
+When uncertain, the agent shall distinguish between three cases:
 
 1. **Uncertainty concerning security, scope, production, cost, personal data or irreversible actions** → pause and ask. Make no assumption of your own.
 2. **Practical details where a reasonable assumption entails no risk** → make a cautious assumption, continue working, and document the assumption in the decision log (B4).
+3. **The uncertainty is a gap in the standard the project follows itself** — a rule is missing, unclear, or wrong for the situation → resolve the immediate task with a **provisional local fix**, and **surface the gap** to the standard's maintainer rather than silently adopt the private divergence as if it were the rule. Hardening an unshared local fix into a parallel private rule is the *local shadow implementation* anti-pattern; the fix stays provisional until the standard is updated (or the maintainer declines). Filing the gap on a public contribution surface is a separate, human-gated action (A1), never automatic.
 
 The agent shall not become overcautious by asking about trivial low-risk details, nor careless by assuming things that concern case 1.
 
@@ -188,6 +189,10 @@ Every task shall have an explicit done criterion before the work begins. A task 
 If the done criterion is unclear and the task affects scope, data, production, cost, security or the project's architecture, the agent shall ask before starting (case 1 in the uncertainty rule).
 
 For smaller, risk-free tasks the agent may propose a done criterion and work toward it, but shall document the assumption in the decision log.
+
+**A gap in the standard is not resolved until it is surfaced.** When a task's obstacle is a gap in the standard the project follows (case 3 in the uncertainty rule), the task is not done until the gap is durably recorded and routed to the standard's maintainer; the local fix is provisional. Filing it on a public contribution surface is a separate, human-gated action (A1), never automatic.
+
+**A release is not done until its changelog status is closed.** For a task that releases a revision, done additionally requires that the released revision's changelog *status* is closed to its released state — approved commit, published tag, processed issues — recorded after the tag exists by a separate housekeeping step that never moves the tag or the version (see the External publication routine).
 
 ---
 
@@ -582,6 +587,29 @@ For small automation projects (e.g. a single browser extension or a single scrip
 
 ---
 
+# Agent bootstrap and instruction files
+
+A project that expects AI agents to work in it needs a **predictable place for the instructions an agent reads at the start of a session** — the conventions, build commands and "always do X" rules that would otherwise be re-explained every time. This section is the standard's contract for those *bootstrap instruction files* (for example a vendor-neutral `AGENTS.md`, or a client's own instruction file such as `CLAUDE.md`). It broadens A2, B9 and B14 to this artifact class; it introduces no new principle.
+
+**Instruction files are context, not a security boundary (A2).** What a bootstrap file contains is guidance an agent is asked to follow, not an enforced control. It therefore holds **no secrets and no personal or indirectly-identifying data** — the same content rule A2 applies to any version-controlled file — and a project that needs to *block* an action relies on a real control (a hook, a permission, a sandbox), not on a sentence in an instruction file. Because these files are version-controlled, A2's first-commit discipline applies: in a project that may contain personal data, staging is by named files or patch mode, never a blind "add everything" (A2). Where a bootstrap file legitimately needs a machine-specific path or identifier, it is parameterized into a `.gitignore`d local side file with a committed template, exactly as B13/A2 require for configuration.
+
+**Language (B9).** Any code, identifiers, schema or configuration keys embedded in a bootstrap file are written in English, as B9 requires for code and identifiers. The natural-language instruction prose itself follows the project's documentation-language convention — it is the language-bound content B9 explicitly exempts, not code. A project that additionally requires its committed instruction prose to be English states that as its own rule (typically for publishability, B1); that is a project rule, not a restatement of B9.
+
+**The supported-client inventory (this contract's obligation).** "Which agent clients does this project support?" is answered explicitly, not left implicit, because an instruction file only helps an agent that actually loads it. The inventory is defined against intended use, and it is the verification predicate for this contract:
+
+1. it contains **every client the project authorizes or reasonably expects to perform agent work** — not merely whatever happens to be recorded;
+2. it is **non-empty whenever the project expects agent work**;
+3. a client that is **authorized or actually used but unrecorded is a contract failure**, not an out-of-scope client — the inventory cannot be satisfied by under-declaring it;
+4. for each recorded client there is **load evidence, per applicable load mode that client actually supports** — a default project file, a configured import, a nested per-directory file — showing that the intended instructions in fact load;
+5. a **relevant tool change** — anything that can affect how a recorded client discovers, imports, scopes or prioritizes instructions — triggers re-verification;
+6. **removing a client** triggers cleanup of its entry files and re-verification of the remaining set.
+
+**One source, many clients.** Different clients read different default files, so a project keeps one authoritative instruction source and lets the others reference it rather than duplicating content that then drifts. Cross-tool conventions exist for exactly this: a vendor-neutral instruction file (`AGENTS.md`) can be the single source, and a client with its own default file can import or link to it so both read the same content. Any **generated or derived** instruction file (one client's file produced from another's) is safe only with a stated adapter **and a drift check** that fails when the derived file diverges from its source — a generator without both is how the copies silently disagree (A4). A project ships a bootstrap adapter, generator or verifier that **produces, imports or checks** such a derived instruction file — or a derived instruction file itself — only under that discipline; a standard-QA verifier that checks the governed documents rather than a derived instruction file is outside it.
+
+**Fetched-current specifics, kept out of the durable rule (ADR-010, B14).** Which clients exist, the exact default filenames, and each client's import, nesting and precedence behavior are volatile, vendor- and environment-specific facts. They are verified against primary sources when the contract is implemented or a relevant tool changes, and they live as dated entries in the implementation appendix's *External references — fetched before work*, not in this durable rule. The **result** of a project's load verification — which clients were confirmed to load which instructions, in which modes, on what date — belongs in that revision's validation record. This section states only the durable requirement; the current facts sit where they can be refreshed without touching the standard.
+
+---
+
 # Start sequence for a new project
 
 When a new Cowork project is started, the agent shall begin in the following order:
@@ -596,8 +624,9 @@ When a new Cowork project is started, the agent shall begin in the following ord
 8. Propose a project structure per B9, adapted to the project type.
 9. Set up central configuration per B13: a `config.example` template in the project root (config files in the root are an addition to the B9 tree, not a deviation from it). No secrets, no actual environment values in the template.
 10. Create or update mandatory project artifacts.
-11. Document initial assumptions and decisions.
-12. Only then begin producing the actual solution.
+11. Set up the project's **agent bootstrap instruction files** per the *Agent bootstrap and instruction files* contract above: create the entry files for the supported clients, record the supported-client inventory, and verify that each recorded client actually loads its intended instructions.
+12. Document initial assumptions and decisions.
+13. Only then begin producing the actual solution.
 
 If the user explicitly wants to start faster, the agent may do a minimal start, but PART A — including Git — always applies.
 
@@ -617,6 +646,8 @@ For each significant task the agent shall follow this cycle:
 8. Write the CHANGELOG entry in parallel and commit.
 9. Update the decision log if decisions or deviations were made.
 10. Report the result, verification and any next steps.
+
+If a task is blocked or shaped by a gap in the standard itself, the uncertainty rule's third case applies within the cycle: the local resolution is provisional and the gap is surfaced to the standard's maintainer (a separate, A1-gated public contribution), so a private divergence is not silently carried as if it were the rule.
 
 ---
 
@@ -663,6 +694,8 @@ Next steps:
 
 The agent must not write that something is done without also describing how it was verified.
 
+If the work surfaced a gap in the standard it follows, that is named under *Risks or remaining questions* or *Next steps* (the uncertainty rule's third case), so the gap is routed rather than lost.
+
 ---
 
 # Quality control of this document
@@ -702,13 +735,19 @@ The current implementation of the publication surface is a **public GitHub repos
 
 **Routine for the standard maintainer (the agent that revises the standard).** Before every revision of this document, the responsible agent shall read the open issues on the public repo to catch any new entries since the previous revision. The entries are reviewed per the classification discipline in Quality control point 9 (rule gap or interpretability gap?) and incorporated into the revision or archived in the maintenance project's local `02_data/incoming_lessons/` per the same routine as other incoming material. The issue must not be deleted — it is marked as "processed in v0.NN" with a comment (and closed if fully handled). **The publication surface is the authoritative traceability for *processed but not incorporated* entries:** when the maintenance project's own `02_data/incoming_lessons/` archiving is local-only (not visible in the Git history to a future reader), the processing marking on the issue becomes the only remaining traceability for what has been processed. What has actually been *incorporated* is tracked primarily via this standard's CHANGELOG entry and change log.
 
-**The publication surface's authority.** The source of truth is the Git history in the private maintenance repo's working copy (`cowork-project-instructions.md`, `cowork-implementation-appendix.md`, `agent-pairing-appendix.md` and `agent-orchestration-appendix.md`). The public repo is a *publication artifact* — it is updated at every version bump and shall never be edited in isolation (nor accept content pull requests as a change path around the maintenance routine), only as part of a standard revision that is first committed in the maintenance repo. A conflict between the publication surface and the maintenance repo shall always be resolved in favor of the maintenance source.
+**The publication surface's authority.** The source of truth is the Git history in the private maintenance repo's working copy — the three canonical documents (`cowork-project-instructions.md`, `cowork-implementation-appendix.md`, `agent-collaboration-appendix.md`) together with the two anchor-compatible shims that preserve the former appendix filenames (`agent-pairing-appendix.md`, `agent-orchestration-appendix.md`; ADR-020). The public repo is a *publication artifact* — it is updated at every version bump and shall never be edited in isolation (nor accept content pull requests as a change path around the maintenance routine), only as part of a standard revision that is first committed in the maintenance repo. A conflict between the publication surface and the maintenance repo shall always be resolved in favor of the maintenance source.
+
+**Closing a released revision's changelog status (release lifecycle).** A revision's changelog carries a *status* while it is in progress (built, under review, awaiting release). Releasing it is a five-step lifecycle, and the status is closed only when the steps actually hold: (1) the revision is approved by the independent review; (2) it is committed in the maintenance repo; (3) the version tag is created at approval (tag-at-approval); (4) for a public release, the clean snapshot is published and the processed issues are marked and closed; (5) **after** the tag exists, a *separate* housekeeping commit closes the changelog status to the released state (approved commit, published tag, processed issues). The housekeeping commit **never moves or recreates the tag or the version** — the tag is immutable once created; a correction to the released status is a new child commit, and a genuine error in released content follows the authorized history path, not a tag move. If any prerequisite is absent, the released status is not written; a partial release state is recorded truthfully rather than claimed as complete (A4).
 
 ---
 
 # Change log for this document
 
 In reverse chronological order. Describes the document's own evolution so that a reader can see what each version added and why.
+
+**v0.62** — Consolidation of the two multi-agent appendices (ADR-020), classified per Quality control point 9 as a structural/interpretability change — no new principle; A1–A7 and B1–B14 unchanged in count. The agent pairing appendix and the agent orchestration appendix are merged into one family document, `agent-collaboration-appendix.md`, with the former content preserved verbatim under part-prefixed section headings (`Pairing — …`, `Orchestration — …`). The former filenames `agent-pairing-appendix.md` and `agent-orchestration-appendix.md` remain as **anchor-compatible shims**: every prior heading anchor resolves to its new location, so existing deep links keep working (the shimmed names remain live files, so no filename-mapping row is added). The *External publication* enumeration now names three canonical documents plus the two shims; `qa_static_checks.py` moves to the MAIN / IMPLEMENTATION / COLLABORATION document set with manifest-driven shim checks; `check_reference_integrity.py` gains Markdown heading-fragment validation and a widened scan (the standard documents and both READMEs); the QA mutation harness and the `qa-checks` skill follow; and `USER_GUIDE.md`'s release example and expected QA output are updated to the new document set. The implementation and collaboration appendices follow to v0.62 per ADR-005/017/020. Built and reviewed as stage 1 of the v0.62 minor; the exact stage-1 diff is subject to independent review before release.
+
+**Stage 2 (issues #13–#16, ADR-021/022).** Additive coverage classified per Quality control point 9: #13/#14 as coverage gaps (new descriptive material, no new principle), #15/#16 as interpretability treatments; A1–A7 and B1–B14 unchanged in count. **#13 (ADR-021)** adds a *Coordination* part to the collaboration appendix — asynchronous peer agents sharing an append-only artifact space across hosts — with publication-class-aware opaque producer identity, a single-writer consensus index, an authorization envelope applying A1, and cross-agent fact provenance plus a pre-execution review of a shared action prompt applying A4/A1 (the two re-homed from the since-released issues #9/#10). **#14 (ADR-022)** adds a persistent main-document *Agent bootstrap and instruction files* contract (decision D3′) broadening A2/B9/B14 to instruction files (context, not a security boundary), owning a non-vacuous supported-client inventory and per-mode load verification, with volatile client facts kept in the implementation appendix's fetched-fresh reference list. **#15** adds an upstream-contribution reflex — a third uncertainty-rule case (a gap in the standard itself → provisional local fix, surfaced upstream; the *local shadow implementation* anti-pattern) — and **#16** makes the release lifecycle's changelog-status closure explicit (a separate post-tag housekeeping commit that never moves the tag or version). A5 is explicitly tightened by the two distinct #15/#16 completion clauses (owner decision D4). QA tooling gains a manifest-independent collaboration-structure predicate and five structure mutations; the migration test's Orchestration boundary moves to the Coordination part; `check_reference_integrity.py`'s example allowlist gains the two generic instruction filenames. Built and reviewed as stage 2; the exact stage-2 diff and the final cumulative v0.62 diff are subject to independent review before release.
 
 **v0.61** — A four-item bundle, all classified per Quality control point 9 as interpretability-gap treatments — no new principle; A1–A7 and B1–B14 unchanged in count. Proposals #9–#12 were published on the public repo before implementation. **(1) New descriptive appendix `agent-orchestration-appendix.md`** (programmatic sub-agent orchestration: fan out → loop → verify → compose), per ADR-019 from issue #12 — how a single participant executes one bounded task by directing ephemeral sub-agents, each phase principle-tagged, with the human gate, degraded modes and anti-patterns. Overlap with the agent pairing appendix is reduced to cross-references (orchestration owns intra-task execution; pairing owns collaboration between durable roles, independent review and workspace isolation), with a reciprocal pointer added to the pairing appendix. Quality control point 8 already covers "any later addition" (v0.57); the *External publication* enumerations and release routine now name four documents; `qa_static_checks.py` is extended to the fourth document. **(2) Quality control point 3** extended (issue #11): when a normative rule defines the conditions under which an approval, exception, authorization or validity claim is sufficient, those conditions are complete in the owning layer — a descriptive appendix may restate but cannot supply an omitted condition; point 3's scrutiny compares the recorded owner decision against the owning layer's text item by item. **(3) The implementation appendix** gains one *Operational frictions* entry (issue #10, A4/A3/B8): console evidence transcribed verbatim (content per line, terminators normalized), a pre-commit capture records the base not the result, and the amend boundary keyed to unpublished/unshared reachability (else child commits; exceptional rewrite via the authorized history-rewrite path) — plus a bounded mounted-view remedy sentence (accept a mount-read copy only after its hash matches the owning-side source; reviewer V61-BF-4). **(4) The agent pairing appendix** gains a *Split-surface review reporting* section (issue #9): public verdict vs private evidence, cross-surface finding lifecycle preserved, sanitization that cannot change the verdict or overstate verification, private records still under A2, public identifiers conditional on safe disclosure (I9-ADV-1). Implementation and pairing appendices follow to v0.61 with the content changes above; the orchestration appendix is new at v0.61. The exact v0.61 diff, the #11 fresh-context completeness behavior test, cross-appendix non-overlap and the findings register remain subject to independent review before release.
 
