@@ -1,6 +1,6 @@
 # Cowork — Agent pairing appendix (role-based multi-agent collaboration)
 
-> Version 0.62
+> Version 0.63
 > Moved: this appendix is now the **Pairing** part of `agent-collaboration-appendix.md` (ADR-020). This file is an anchor-compatible shim — every original heading below links to its new location so existing deep links keep working.
 
 Full document: [`agent-collaboration-appendix.md` › Pairing](agent-collaboration-appendix.md#pairing)

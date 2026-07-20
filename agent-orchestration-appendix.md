@@ -1,6 +1,6 @@
 # Cowork — Agent orchestration appendix (programmatic sub-agent workflows)
 
-> Version 0.62
+> Version 0.63
 > Moved: this appendix is now the **Orchestration** part of `agent-collaboration-appendix.md` (ADR-020). This file is an anchor-compatible shim — every original heading below links to its new location so existing deep links keep working.
 
 Full document: [`agent-collaboration-appendix.md` › Orchestration](agent-collaboration-appendix.md#orchestration)

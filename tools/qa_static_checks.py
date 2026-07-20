@@ -145,6 +145,7 @@ COORDINATION_HEADINGS = [
     "Coordination — Producer identity and publication class",
     "Coordination — Two-surface state and the single-writer index",
     "Coordination — Action-prompt versioning",
+    "Coordination — Declared ingress inventory and request→response binding",
     "Coordination — Authorization envelope",
     "Coordination — Cross-agent fact provenance",
     "Coordination — Pre-execution review of a shared action prompt",
@@ -400,6 +401,305 @@ def check_shim(name: str, shim_text: str, shim_version: str,
             "anchors": len(expected), "errors": errors}
 
 
+# ---------------------------------------------------------------------------
+# #20 end-of-file marker sentinel — governed machine-consumed artifact set
+# (v0.63 Sub-stage A; adoption ADR in 00_admin/DECISIONS.md. Main document:
+# B3 "End-of-file marker sentinel on governed machine-consumed records".)
+#
+# Surface 1 (self-describing classifier, never path-only): top-level *.md on
+# the three local intake surfaces. Membership is decided per file by its own
+# head: a governed document_type in GOVERNED_DOCUMENT_TYPES AND a front-matter
+# `created` date on/after EOF_ADOPTION_BOUNDARY. Six-branch total partition in
+# fixed evaluation order — unclassifiable / deposit / pre_adoption / governed /
+# baseline_exempt / invalid_metadata; every scanned file lands in exactly one
+# branch, and the per-branch counts are summed against the scanned total every
+# run (an unaccounted file is itself a failure). Third-party and pre-adoption
+# material is never edited, never marker-retrofitted and never silently
+# skipped: it is counted, and an unclassifiable candidate is a warning that
+# names the file — not a pass, not a hard failure on material this project
+# must not edit.
+#
+# Surface 2 (governed by path — tracked, publicly enumerable): top-level *.md
+# under 04_tests/fixtures/ minus the exact entries of eof_marker_exempt.txt.
+# That tracked list may only ever contain tracked fixture repository paths —
+# any other shape of entry is itself a failure (publication boundary: no
+# local-only filename on a tracked surface). behaviour/ is excluded by design;
+# it intentionally contains invalid inputs.
+#
+# The baseline sidecar (02_data/eof_marker_baseline.local — local-only, never
+# tracked, never published) freezes the owner-approved adoption snapshot for
+# governed-class records with no parseable `created`: one entry per line,
+# `<relative path> <byte count> <sha256>`, nothing else; a parse failure or a
+# duplicate entry fails the whole run closed. Every run recomputes the
+# sidecar's own SHA-256 and compares it to the LAST anchor line recorded in
+# 00_admin/DECISIONS.md (`EOF-BASELINE-SIDECAR-SHA256: <hex64>`); a mismatch,
+# or a missing anchor while the sidecar exists, fails closed before any
+# exemption is honoured. Extension requires a new logged Human-Owner decision
+# that re-records the digest in a successor ADR entry. A name-only match is
+# insufficient by construction: branch 5 requires path, byte count and
+# receiver-read SHA-256 all equal to one frozen entry.
+#
+# Truncation-robustness: classification reads the file head, the marker sits
+# at the tail, so tail truncation cannot declassify a governed record — the
+# check cannot be defeated by the failure mode it exists to detect; a
+# truncation that destroys the front matter itself yields an unclassifiable
+# warning. The marker is a sentinel, not integrity: it complements, never
+# replaces, receiver-recomputed digests.
+# ---------------------------------------------------------------------------
+
+GOVERNED_DOCUMENT_TYPES = {
+    "change_plan", "reviewer_prompt", "reviewer_response", "handover_prompt",
+    "validation_record", "lessons_entry", "qa_report_project",
+}  # governed project-authored record vocabulary; additions require an ADR
+EOF_ADOPTION_BOUNDARY = "2026-07-20"  # adoption-date constant, set at the Sub-stage-A build
+EOF_SCAN_SURFACES = ("02_data/incoming_lessons", "02_data/incoming_proposals",
+                     "02_data/incoming_qa")
+EOF_FIXTURE_SURFACE = "04_tests/fixtures"
+EOF_EXEMPT_LIST = "03_src/tools/eof_marker_exempt.txt"
+EOF_SIDECAR = "02_data/eof_marker_baseline.local"
+EOF_ADR_DOC = "00_admin/DECISIONS.md"
+EOF_SIDECAR_ANCHOR_RE = re.compile(
+    r"^EOF-BASELINE-SIDECAR-SHA256:\s*([0-9A-Fa-f]{64})\s*$", re.MULTILINE)
+_EOF_FM_KEY_RE = re.compile(r"^(document_type|created):\s*(.*?)\s*$")
+_EOF_DATE_ONLY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Explicit full-scalar datetime grammar (PV63ABUILD2-BF-1): dashed calendar
+# date, the ISO-8601 'T' separator, a full HH:MM:SS time (optional
+# fractional seconds), and an optional 'Z' or +/-HH:MM zone — NOTHING else.
+# The grammar gate runs BEFORE the semantic parser, so the standard
+# library's lenient separator/compact/week-date acceptance cannot widen the
+# governed contract; extending the allowed forms is a deliberate ADR-level
+# change, never an accident of the parser.
+_EOF_DATETIME_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?"
+    r"(?:Z|[+-]\d{2}:\d{2})?$")
+_EOF_HEAD_WINDOW = 4096  # bounded head window: classification never reads the tail
+_EOF_EXEMPT_ENTRY_RE = re.compile(r"^04_tests/fixtures/[A-Za-z0-9._-]+\.md$")
+_EOF_SIDECAR_LINE_RE = re.compile(r"^(\S+) (\d+) ([0-9A-Fa-f]{64})$")
+
+
+def eof_marker_line(filename: str) -> str:
+    """The exact byte grammar of the #20 end-of-file marker for a filename."""
+    return f"<!-- END-OF-FILE: {filename} -->"
+
+
+def _eof_head_fields(data: bytes):
+    """Classify a file head: ('fm'|'none'|'damaged', {document_type, created}).
+
+    'fm'      — a front-matter block opened with '---' and closed with '---';
+    'none'    — no front-matter block at all (first line is not '---');
+    'damaged' — undecodable bytes inside the head itself, or a block opened
+                but never closed within the head window (truncation into the
+                front matter itself).
+    Only a bounded head window is decoded (PV63ABUILD1-BF-1): the tail is
+    never required to decode, so a truncated or invalid byte at EOF — the
+    exact failure mode the sentinel exists to detect — cannot demote a
+    governed record to a warning-only class; the record keeps its governed
+    classification and fails the marker check instead. A decode error at the
+    window edge (a multi-byte character split by the window or by tail
+    truncation) is resolved by decoding the valid prefix; a decode error
+    deeper inside the head means the head itself is damaged.
+    """
+    head = data[:_EOF_HEAD_WINDOW]
+    try:
+        text = head.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        if exc.start >= len(head) - 3:
+            text = head[:exc.start].decode("utf-8")
+        else:
+            return "damaged", {}
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return "none", {}
+    fields = {}
+    for line in lines[1:200]:
+        if line.strip() == "---":
+            return "fm", fields
+        m = _EOF_FM_KEY_RE.match(line)
+        if m:
+            v = m.group(2)
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                v = v[1:-1]
+            fields[m.group(1)] = v
+    return "damaged", {}
+
+
+def _eof_parse_date(value):
+    """Parse a front-matter created value as a COMPLETE scalar; None if invalid.
+
+    Allowed forms (PV63ABUILD1-BF-2 + PV63ABUILD2-BF-1): a plain dashed ISO
+    date `YYYY-MM-DD`, or a full ISO-8601 datetime with the `T` separator,
+    a complete `HH:MM:SS` time (optional fractional seconds) and an
+    optional `Z`/`+HH:MM`/`-HH:MM` zone. The scalar must match the
+    explicit grammar in full BEFORE the semantic parser runs — compact
+    dates, week dates, arbitrary separators, trailing text and impossible
+    time components all fail closed as invalid_metadata rather than
+    entering a governed lifecycle date.
+
+    The scalar is validated exactly as received from the front-matter field
+    extractor (PV63ABUILD3-BF-1): formatting whitespace around an UNQUOTED
+    value is consumed by the extractor's line grammar, but whitespace inside
+    a QUOTED scalar is part of the value and must fail the grammar here —
+    no trimming happens in this function.
+    """
+    import datetime as _dt
+    v = value or ""
+    if not v:
+        return None
+    if _EOF_DATE_ONLY_RE.match(v):
+        try:
+            return _dt.date.fromisoformat(v)
+        except ValueError:
+            return None
+    if not _EOF_DATETIME_RE.match(v):
+        return None
+    if v.endswith("Z"):
+        v = v[:-1] + "+00:00"
+    try:
+        return _dt.datetime.fromisoformat(v).date()
+    except ValueError:
+        return None
+
+
+def _eof_marker_ok(data: bytes, filename: str) -> bool:
+    """True iff the file ends with its exact marker line plus one final LF."""
+    marker = eof_marker_line(filename).encode("utf-8")
+    if not data.endswith(marker + b"\n"):
+        return False
+    head = data[:-(len(marker) + 1)]
+    return head == b"" or head.endswith(b"\n")
+
+
+def _eof_load_sidecar(root: Path):
+    """Load the baseline sidecar: (entries, parse_errors, digest_or_None)."""
+    import hashlib
+    p = root / EOF_SIDECAR
+    if not p.is_file():
+        return {}, [], None
+    raw = p.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest().upper()
+    entries, errors = {}, []
+    try:
+        lines = raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        return {}, ["sidecar is not valid UTF-8 (fail closed)"], digest
+    for i, line in enumerate(lines, 1):
+        m = _EOF_SIDECAR_LINE_RE.match(line)
+        if not m:
+            errors.append(f"sidecar line {i}: parse failure (fail closed)")
+            continue
+        rel, nbytes, hexd = m.group(1), int(m.group(2)), m.group(3).upper()
+        if rel in entries:
+            errors.append(f"sidecar line {i}: duplicate/conflicting entry for {rel} (fail closed)")
+            continue
+        entries[rel] = (nbytes, hexd)
+    return entries, errors, digest
+
+
+def check_eof_marker_sentinel(root: Path) -> dict:
+    """#20 sentinel: six-branch classifier + totality + fixture surface."""
+    import hashlib
+    errors, warnings = [], []
+    counts = {"unclassifiable": 0, "deposit": 0, "pre_adoption": 0,
+              "governed": 0, "baseline_exempt": 0, "invalid_metadata": 0}
+    boundary = _eof_parse_date(EOF_ADOPTION_BOUNDARY)
+    sidecar_entries, sidecar_errors, sidecar_digest = _eof_load_sidecar(root)
+    errors += sidecar_errors
+    sidecar_ok = not sidecar_errors
+    if sidecar_digest is not None:
+        adr_path = root / EOF_ADR_DOC
+        anchors = (EOF_SIDECAR_ANCHOR_RE.findall(read_doc(adr_path))
+                   if adr_path.is_file() else [])
+        if not anchors:
+            errors.append("sidecar present but no EOF-BASELINE-SIDECAR-SHA256 "
+                          "anchor found in the decision log (fail closed)")
+            sidecar_ok = False
+        elif anchors[-1].upper() != sidecar_digest:
+            errors.append("sidecar digest does not match the ADR-anchored value "
+                          "(fail closed: unapproved edit, added path or tamper)")
+            sidecar_ok = False
+    if not sidecar_ok:
+        sidecar_entries = {}  # no exemption is honoured on a failed-closed sidecar
+    scanned = 0
+    for surface in EOF_SCAN_SURFACES:
+        d = root / surface
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.md")):
+            if not p.is_file():
+                continue
+            scanned += 1
+            rel = f"{surface}/{p.name}"
+            try:
+                data = p.read_bytes()
+            except OSError:
+                counts["unclassifiable"] += 1
+                warnings.append(f"unclassifiable (unreadable): {rel}")
+                continue
+            kind, fields = _eof_head_fields(data)
+            if kind == "damaged":
+                counts["unclassifiable"] += 1
+                warnings.append(f"unclassifiable (damaged front matter): {rel}")
+                continue
+            doc_type = fields.get("document_type")
+            if kind == "none" or doc_type not in GOVERNED_DOCUMENT_TYPES:
+                counts["deposit"] += 1
+                continue
+            created = _eof_parse_date(fields.get("created"))
+            if created is not None and created < boundary:
+                counts["pre_adoption"] += 1
+                continue
+            if created is not None:
+                counts["governed"] += 1
+                if not _eof_marker_ok(data, p.name):
+                    errors.append(f"governed record fails the end-of-file "
+                                  f"marker check: {rel}")
+                continue
+            entry = sidecar_entries.get(rel)
+            if entry is not None and len(data) == entry[0] and \
+                    hashlib.sha256(data).hexdigest().upper() == entry[1]:
+                counts["baseline_exempt"] += 1
+                continue
+            counts["invalid_metadata"] += 1
+            errors.append(f"governed-class record with missing/invalid created "
+                          f"and no exact baseline match: {rel} (fail closed)")
+    if sum(counts.values()) != scanned:
+        errors.append(f"totality failure: {sum(counts.values())} classified "
+                      f"!= {scanned} scanned")
+    exempt, fixture_checked = [], 0
+    exempt_path = root / EOF_EXEMPT_LIST
+    if exempt_path.is_file():
+        for i, line in enumerate(read_doc(exempt_path).splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not _EOF_EXEMPT_ENTRY_RE.match(line):
+                errors.append(f"eof_marker_exempt.txt line {i}: not a tracked "
+                              f"fixture repository path (publication boundary)")
+                continue
+            if not (root / line).is_file():
+                errors.append(f"eof_marker_exempt.txt line {i}: entry does not "
+                              f"exist: {line}")
+                continue
+            exempt.append(line)
+    fixture_dir = root / EOF_FIXTURE_SURFACE
+    if fixture_dir.is_dir():
+        for p in sorted(fixture_dir.glob("*.md")):
+            rel = f"{EOF_FIXTURE_SURFACE}/{p.name}"
+            if rel in exempt:
+                continue
+            fixture_checked += 1
+            if not _eof_marker_ok(p.read_bytes(), p.name):
+                errors.append(f"tracked fixture fails the end-of-file marker "
+                              f"check: {rel}")
+    report = ("scanned {} on the local intake surfaces: ".format(scanned)
+              + ", ".join(f"{k}={v}" for k, v in counts.items())
+              + f"; fixtures marker-checked {fixture_checked} "
+                f"(exempt {len(exempt)})")
+    return {"check": "eof_marker_sentinel", "ok": not errors, "errors": errors,
+            "warnings": warnings, "report": report, "counts": counts,
+            "scanned": scanned}
+
+
 def default_root() -> Path:
     """Nearest ancestor of the script's directory containing the canonical docs."""
     here = Path(__file__).resolve().parent
@@ -464,6 +764,7 @@ def main(argv=None) -> int:
                    collaboration_version, canonical_frags),
         check_shim(ORCHESTRATION_SHIM, shim_texts[ORCHESTRATION_SHIM],
                    shim_versions[ORCHESTRATION_SHIM], collaboration_version, canonical_frags),
+        check_eof_marker_sentinel(args.root),
     ]
     hdr_errors = main_hdr_errors + app_hdr_errors + collab_hdr_errors + shim_hdr_errors
     if hdr_errors:
@@ -483,6 +784,10 @@ def main(argv=None) -> int:
         for r in results:
             status = "OK  " if r["ok"] else "FAIL"
             print(f"[{status}] {r['check']}")
+            if r.get("report"):
+                print(f"       {r['report']}")
+            for w in r.get("warnings", []):
+                print(f"       ! warning: {w}")
             for e in r.get("errors", []):
                 print(f"       - {e}")
         shim_summary = ", ".join(f"{s} v{shim_versions[s]}" for s in SHIM_DOCS)

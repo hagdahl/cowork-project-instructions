@@ -18,8 +18,21 @@ Every file reference in the scanned documents shall be classifiable as one of:
                     glob characters or placeholder tokens like YYYY, v0.NN)
   (f) example     : a generic example filename the standard/docs mention
                     without implying project presence (allowlisted)
+  (g) environment : a worktree/hosting artifact that by design is absent from
+                    the committed tree and from any exact commit export
+                    (`.git`, the gitignored `_public/` release staging, a
+                    hosting-service directory such as `.github/`)
 
 Anything else is UNCLASSIFIED and fails the gate (exit code 1).
+
+Hermeticity (v0.63): classification is deliberate, not ambient. Environment
+artifacts classify as (g) *before* the working-tree existence probe, and
+historical local-only names (dated intake/staging records, the ADR-008
+untracked lessons files, a `_backups/` `MANIFEST.md`) classify as (c) via
+explicit fallback rules *after* the probe — so the checker yields the same
+verdict on the live working tree and on an isolated export of the exact
+committed tree (`git archive`), and untracked ambient files can neither
+satisfy nor contaminate the gate.
 
 In addition, every Markdown link that carries a `#fragment` and targets a
 local Markdown file (or the same document) must resolve to an existing heading
@@ -100,6 +113,57 @@ LOCAL_ONLY_PREFIXES = (
 LOCAL_ONLY_NAMES = {"config.local", "cowork-configurations.md", ".env"}
 LOCAL_ONLY_PATTERNS = (re.compile(r"^PRIVAT_"), re.compile(r"^PROMPT-"),
                        re.compile(r"^config\.local\."))
+
+# Hermetic classification (v0.63, PV63BUILD1-BF-1):
+# (g) environment — worktree/hosting artifacts absent by design from the
+# committed tree and from exact commit exports; classified BEFORE the
+# existence probe so live-tree and archive-export runs agree.
+ENVIRONMENT_NAMES = {".git"}
+ENVIRONMENT_PREFIXES = ("_public/", ".github/")
+# (c) local-only fallback names/pattern — historical artifacts referenced by
+# BARE NAME in governance history; applied AFTER the existence probe so any
+# tracked file with the same name still classifies as `exists`, and applied
+# ONLY to bare references (no path separator) so an absent path-qualified
+# reference to a governed location (e.g. a mistyped dated validation-record
+# path under `04_tests/qa_validation/`) still fails as UNCLASSIFIED
+# (PV63BUILD2-BF-1):
+#   - dated intake/staging records (ADR-007/ADR-008 intake, e.g.
+#     `2026-07-03_staged-for-v0.56.md`, `2026-05-19_v0.38-...md`)
+#   - the two ADR-008 lessons files untracked via `git rm --cached`
+#   - `MANIFEST.md`, the `_backups/<...>/` backup manifest described in the
+#     implementation appendix (gitignored with its directory)
+# The two historical path-qualified intake references carried by CHANGELOG
+# history are admitted as an exact closed set — nothing pattern-based:
+LOCAL_ONLY_FALLBACK_NAMES = {"LESSONS_LEARNED_epost_v1.md",
+                             "IVO-briefing-lessons-learned.md",
+                             "MANIFEST.md"}
+LOCAL_ONLY_FALLBACK_PATHS = {
+    "00_admin/2026-05-19_v0.38-tillagg-fran-mcp-arbete.md",
+    "00_admin/2026-05-26_forslag-v0.40-uppdateringar.md",
+    # The #20 baseline sidecar (ADR-028): a local-only, gitignored,
+    # never-tracked consequential artifact that governed documents name by
+    # its exact path (decision log, handover tree, architecture table). It
+    # is absent from every exact-commit export by design; classification is
+    # deliberate and tree-independent, and the tracked-file probe still wins
+    # if a tracked file ever appeared at this path.
+    "02_data/eof_marker_baseline.local",
+}
+LOCAL_ONLY_DATED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_.+\.md$")
+
+# Historical moved paths (PV63BUILD3-BF-1): an exact closed set of old
+# locations of files that exist elsewhere today — classified `mapping`, the
+# same class as CHANGELOG-table renames. Nothing pattern-based.
+MOVED_PATHS = {
+    "00_admin/CHANGELOG.md": "CHANGELOG.md",
+}
+
+# Machine-local path mentions of the project root itself (PV63BUILD4-BF-1):
+# governance history quotes host paths (junction targets, sync-root moves)
+# whose extracted tail ends in the project root's directory name. These are
+# environment mentions, not tree references. Exact closed name set (current
+# and historical root name), tree-independent by construction.
+PROJECT_ROOT_NAMES = {"cowork-project-instructions",
+                      "cowork-projektinstruktioner"}
 
 ARCHIVE_PREFIXES = ("00_admin/historik/", "_arkiv/", "_sources/", "historik/")
 ARCHIVE_NAME_RE = re.compile(
@@ -253,12 +317,20 @@ class Classifier:
             return "example"
         if name in DELETED_BY_DECISION:
             return "deleted-by-decision"
+        if name in ENVIRONMENT_NAMES or \
+           any(ref.startswith(p) or r == p.rstrip("/") for p in ENVIRONMENT_PREFIXES):
+            return "environment"
         if (self.root / r).exists():
             return "exists"
         if "/" not in r and name in self.name_index:
             return "exists"
-        if "." not in name and any(k == name or k.startswith(name + ".")
-                                   for k in self.name_index):
+        if "/" not in r and "." not in name and \
+           any(k == name or k.startswith(name + ".")
+               for k in self.name_index):
+            # bare extensionless-name lookup only (PV63BUILD4-BF-1): a
+            # path-qualified extensionless reference (e.g. a directory path)
+            # must resolve at its stated path or via the whole-segment
+            # suffix branch below — never basename-globally.
             return "exists"
         if any(ref.startswith(p) for p in ARCHIVE_PREFIXES) or \
            ARCHIVE_NAME_RE.match(name):
@@ -274,8 +346,37 @@ class Classifier:
            name.endswith((".log", ".tmp", ".bak")) or \
            any(pat.match(name) for pat in LOCAL_ONLY_PATTERNS):
             return "local-only"
-        if name in self.name_index:
+        if "/" not in r and name in self.name_index:
+            # bare-reference basename lookup only (PV63BUILD3-BF-1): a
+            # path-qualified reference must resolve at its stated path or as
+            # a whole-segment path suffix — it never inherits existence from
+            # a same-named file in an unrelated directory.
             return "exists"
+        if "/" in r and any(p == r or p.endswith("/" + r)
+                            for p in self.name_index.get(name, ())):
+            # whole-segment path-suffix resolution: a relative reference
+            # written from a deeper context (e.g. `tools/qa_static_checks.py`
+            # for `03_src/tools/qa_static_checks.py`) resolves only when an
+            # existing path ends with the full reference on a segment
+            # boundary; a wrong directory with a reused basename does NOT
+            # match (PV63BUILD3-BF-1).
+            return "exists"
+        if r in MOVED_PATHS:
+            return "mapping"
+        if "/" in r and any(
+                r.startswith("/".join(p.rstrip("/").split("/")[i:]) + "/")
+                for p in LOCAL_ONLY_PREFIXES
+                for i in range(1, len(p.rstrip("/").split("/")))):
+            # whole-segment suffix of an ADR-008 local-only prefix (e.g.
+            # `inkommande_lessons/...` for `02_data/inkommande_lessons/...`)
+            return "local-only"
+        if r in LOCAL_ONLY_FALLBACK_PATHS:
+            return "local-only"
+        if "/" not in r and (name in LOCAL_ONLY_FALLBACK_NAMES
+                             or LOCAL_ONLY_DATED_RE.match(name)):
+            return "local-only"
+        if name in PROJECT_ROOT_NAMES:
+            return "environment"
         return "UNCLASSIFIED"
 
     def fragments_for(self, path: str):
@@ -288,6 +389,100 @@ class Classifier:
         return None
 
 
+def run_selftest(root: Path) -> int:
+    """Classifier self-test: hermeticity classes and fallback boundaries.
+
+    Covers (PV63BUILD2-BF-1): the bare-name local-only fallback stays
+    positive for bare historical names, and an absent PATH-QUALIFIED dated
+    reference to a governed location stays UNCLASSIFIED.
+
+    The self-test builds its own minimal SYNTHETIC root in a temporary
+    directory, so its expectations are independent of the ambient tree it is
+    run from (on a live working tree, ambient untracked files would
+    otherwise satisfy the existence probe and flip fallback cases to
+    `exists`). The --root argument is not used by the self-test.
+    """
+    import shutil
+    import tempfile
+    tmp = Path(tempfile.mkdtemp(prefix="refint_selftest_"))
+    try:
+        (tmp / "04_tests/qa_validation").mkdir(parents=True)
+        (tmp / "CHANGELOG.md").write_text(
+            "# CHANGELOG\n\nIn reverse chronological order.\n",
+            encoding="utf-8")
+        (tmp / "04_tests/qa_validation/2026-01-15_tracked-record.md").write_text(
+            "tracked dated record\n", encoding="utf-8")
+        (tmp / "03_src/tools").mkdir(parents=True)
+        (tmp / "03_src/tools/tool_x.py").write_text("# tool\n", encoding="utf-8")
+        (tmp / "extra/src/deep").mkdir(parents=True)
+        clf = Classifier(tmp, set(), set())
+        cases = [
+            # environment class, before the existence probe
+            (".git", "environment"),
+            ("_public/", "environment"),
+            (".github/", "environment"),
+            # bare-name local-only fallback (positive coverage)
+            ("2026-01-01_ghost-note.md", "local-only"),
+            ("MANIFEST.md", "local-only"),
+            ("LESSONS_LEARNED_epost_v1.md", "local-only"),
+            # path-qualified dated reference to a governed location (negative
+            # coverage): must NOT be masked by the dated fallback
+            ("04_tests/qa_validation/2099-12-31_definitely-missing-governed-record.md",
+             "UNCLASSIFIED"),
+            ("01_docs/2099-01-01_missing.md", "UNCLASSIFIED"),
+            # the exact admitted historical path-qualified intake references
+            ("00_admin/2026-05-19_v0.38-tillagg-fran-mcp-arbete.md",
+             "local-only"),
+            ("00_admin/2026-05-26_forslag-v0.40-uppdateringar.md",
+             "local-only"),
+            # tracked-file precedence: the existence probe wins over any
+            # fallback (a present dated record classifies `exists`)
+            ("CHANGELOG.md", "exists"),
+            ("04_tests/qa_validation/2026-01-15_tracked-record.md", "exists"),
+            # wrong directory reusing an EXISTING basename must NOT inherit
+            # existence (PV63BUILD3-BF-1)
+            ("01_docs/2026-01-15_tracked-record.md", "UNCLASSIFIED"),
+            ("01_docs/tool_x.py", "UNCLASSIFIED"),
+            # whole-segment path-suffix resolution (positive)
+            ("tools/tool_x.py", "exists"),
+            ("03_src/tools/tool_x.py", "exists"),
+            # extensionless (directory) references (PV63BUILD4-BF-1): a
+            # wrong-directory path reusing an existing directory basename
+            # must NOT inherit existence; bare and whole-segment-suffix
+            # directory references still resolve
+            ("01_docs/tools/", "UNCLASSIFIED"),
+            ("tools/", "exists"),
+            ("src/deep/", "exists"),
+            # machine-local project-root path mention (exact closed name set)
+            ("enhet/Projekt/cowork-project-instructions/", "environment"),
+            ("cowork-projektinstruktioner/", "environment"),
+            # historical moved path (exact closed set)
+            ("00_admin/CHANGELOG.md", "mapping"),
+            # whole-segment suffix of a local-only prefix
+            ("inkommande_lessons/ghost-note.md", "local-only"),
+            # the #20 baseline sidecar (ADR-028): exact closed local-only
+            # path, absent from every export by design
+            ("02_data/eof_marker_baseline.local", "local-only"),
+            # ...but a wrong-directory reuse of the sidecar filename must
+            # NOT inherit the classification
+            ("01_docs/eof_marker_baseline.local", "UNCLASSIFIED"),
+            # a plainly unknown reference still fails
+            ("totally-unknown-selftest-reference.md", "UNCLASSIFIED"),
+        ]
+        failures = 0
+        for ref, expected in cases:
+            got = clf.classify(ref)
+            ok = got == expected
+            failures += (not ok)
+            print(f"[{'OK  ' if ok else 'FAIL'}] classify({ref!r}) = {got}"
+                  + ("" if ok else f" (expected {expected})"))
+        print(f"\nSelf-test: {len(cases) - failures}/{len(cases)} cases passed"
+              + ("" if failures == 0 else " -- FAILURES FOUND"))
+        return 0 if failures == 0 else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path,
@@ -295,7 +490,13 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", dest="as_json")
     parser.add_argument("--check-file", type=Path, action="append", default=[],
                         help="extra document(s) to check (self-test hook)")
+    parser.add_argument("--selftest", action="store_true",
+                        help="run the classifier self-test (hermeticity and "
+                             "fallback-boundary cases) and exit")
     args = parser.parse_args(argv)
+
+    if args.selftest:
+        return run_selftest(args.root)
 
     changelog_path = args.root / "CHANGELOG.md"
     if not changelog_path.is_file():
